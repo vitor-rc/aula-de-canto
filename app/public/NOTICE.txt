@@ -1,0 +1,22 @@
+NOTICES
+=======
+
+Piano samples
+-------------
+Splendid Grand Piano, camada MP, public domain samples by AKAI.
+Fonte: https://github.com/sfzinstruments/SplendidGrandPiano
+Detalhes do subconjunto local em audio/piano/NOTICE.txt.
+
+Treble clef (clave de sol)
+--------------------------
+Arquivo: File:Treble_clef.svg, Wikimedia Commons.
+Autor: Tlusťa.
+Licença: public domain.
+Uso: path SVG embutido em src/ui/components/VocalizeStaff.tsx.
+
+Bass clef (clave de fá)
+-----------------------
+Arquivo: File:Bass_clef.svg, Wikimedia Commons.
+Autor: Tlusťa.
+Licença: public domain.
+Uso: path SVG embutido em src/ui/components/VocalizeStaff.tsx.

@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Dependências e build do app
+node_modules/
+app/node_modules/
+app/dist/
+
+# Capturas de tela
+screenshots/
+
+# Fontes brutas (áudios, transcrições, vídeos) — ficam apenas no disco local
+ideias-bruno/
+downloads/
+
+# Logs
+*.log

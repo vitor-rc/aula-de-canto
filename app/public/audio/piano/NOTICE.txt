@@ -1,0 +1,30 @@
+Piano samples — Splendid Grand Piano
+====================================
+
+Fonte:
+  https://github.com/sfzinstruments/SplendidGrandPiano
+  Samples: https://smpldsnds.github.io/sfzinstruments-splendid-grand-piano/samples
+  Camada usada: MP (uma única camada de velocity; não há troca de camada).
+
+Licença:
+  Public Domain samples by AKAI, conforme o README do repositório
+  sfzinstruments/SplendidGrandPiano.
+
+Subconjunto usado neste app:
+  14 amostras com passo de 6 semitons, roots MIDI:
+  23, 29, 35, 41, 47, 53, 59, 65, 71, 77, 83, 89, 95, 101.
+  Arquivos locais: piano-<root>.m4a.
+  Correspondência original (camada MP):
+  "Mp B-1", "Mp F0", "Mp B0", "Mp F1", "Mp B1", "Mp F2", "Mp B2",
+  "Mp F3", "Mp B3", "Mp F4", "Mp B4", "Mp F5", "Mp B5", "Mp F6".
+
+Processamento:
+  Download direto dos .m4a originais; sem reencode, sem normalização e sem
+  edição de áudio. Os nomes foram apenas normalizados para piano-<MIDI>.m4a.
+
+Data do download:
+  2026-12-11.
+
+O app usa WebAudio: AudioBufferSourceNode com playbackRate para as notas
+intermediárias, envelope curto de ataque/release, reverb sintético próprio
+e fallback para a voz sintetizada se o carregamento/decode falhar.
