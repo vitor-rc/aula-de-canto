@@ -763,16 +763,14 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
   transform-box: fill-box; transform-origin: center;
 }
 .staff-note-progress {
-  fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round;
-  stroke-dasharray: 100; stroke-dashoffset: 100;
+  fill: none; stroke: var(--accent-ink); stroke-width: 1.5; stroke-linecap: round;
+  stroke-opacity: 0.55; stroke-dasharray: 100; stroke-dashoffset: 100;
 }
-.staff-transfer { pointer-events: none; }
 .staff-transfer-path {
-  fill: none; stroke: var(--accent); stroke-width: 1.1; stroke-linecap: round;
-  stroke-dasharray: 1 5; opacity: 0;
+  fill: none; stroke: var(--accent-ink); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 0.55;
+  opacity: 0; pointer-events: none;
 }
-.staff-transfer-dot { fill: var(--accent-ink); opacity: 0; }
-.staff-transfer-dot circle { filter: drop-shadow(0 0 2px rgba(239, 169, 61, 0.45)); }
 .staff-idle-ring { fill: none; stroke: var(--primary); stroke-width: 1.4; stroke-dasharray: 3 3; }
 .staff-degree.is-active { fill: var(--accent-ink); font-weight: 800; }
 .staff-card.is-counting .vocalize-staff { opacity: 0.5; }
@@ -1159,8 +1157,6 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .screen-swap.is-back { animation-duration: 160ms; }
   .staff-note-halo { animation: staff-note-life var(--note-ms) var(--ease) both; }
   .staff-note-progress { animation: staff-progress var(--note-ms) linear both; }
-  .staff-transfer-path { animation: staff-transfer-path var(--note-ms) linear both; }
-  .staff-transfer-dot { animation: staff-transfer-dot var(--note-ms) linear both; }
   .staff-idle-ring { animation: idle-ring 2.4s ease-out infinite; }
   .count-in-number { animation: count-pop 170ms var(--ease); }
   .count-in-disc { animation: disc-in 200ms var(--ease); }
@@ -1206,18 +1202,6 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   92% { opacity: 1; }
   100% { stroke-dashoffset: 0; opacity: 0; }
 }
-@keyframes staff-transfer-path {
-  0%, 50% { opacity: 0; }
-  60% { opacity: 0.5; }
-  90% { opacity: 0.28; }
-  100% { opacity: 0; }
-}
-@keyframes staff-transfer-dot {
-  0%, 54% { transform: translate(0, 0); opacity: 0; }
-  58% { opacity: 0.95; }
-  94% { opacity: 0.95; }
-  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
-}
 @keyframes idle-ring {
   0% { opacity: 0.7; }
   60%, 100% { opacity: 0.18; }
@@ -1259,6 +1243,6 @@ button.piano-black:active { transform: translate(-50%, 1px); }
     scroll-behavior: auto !important;
   }
   .staff-note-halo { animation: none !important; opacity: 0.85; transform: none; }
-  .staff-note-progress, .staff-transfer { display: none; }
+  .staff-note-progress, .staff-transfer-path { display: none; }
   .staff-idle-ring { animation: none !important; opacity: 0.5; }
 }

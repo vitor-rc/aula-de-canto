@@ -173,7 +173,7 @@ describe('renderização do player', () => {
     const markup = practiceMarkup(demoVocalize(), 'playing', { curIndex: 1 });
     expect(markup).toContain('staff-note-halo');
     expect(markup).toContain('staff-note-progress');
-    expect(markup).toContain('staff-transfer-dot');
+    expect(markup).toContain('staff-transfer-path');
     expect(markup).toContain('--note-ms');
     expect(markup).toContain('750ms');
     expect(markup).not.toContain('staff-next-ring');

@@ -71,6 +71,125 @@ function Clef({ clef }: { clef: Clef }) {
   );
 }
 
+const TRANSFER_POINTS = 72;
+const TRANSFER_RADIUS = 14;
+
+function easeInOutCubic(value: number): number {
+  return value < 0.5
+    ? 4 * value * value * value
+    : 1 - Math.pow(-2 * value + 2, 3) / 2;
+}
+
+function pointsOnArc(
+  cx: number, cy: number, startFraction: number, endFraction: number,
+): Array<{ x: number; y: number }> {
+  return Array.from({ length: TRANSFER_POINTS + 1 }, (_, index) => {
+    const fraction = startFraction + (endFraction - startFraction) * (index / TRANSFER_POINTS);
+    const angle = -Math.PI / 2 + Math.PI * 2 * fraction;
+    return {
+      x: cx + TRANSFER_RADIUS * Math.cos(angle),
+      y: cy + TRANSFER_RADIUS * Math.sin(angle),
+    };
+  });
+}
+
+function pointsOnCurve(
+  fromX: number, fromY: number, toX: number, toY: number,
+): Array<{ x: number; y: number }> {
+  const controlX = (fromX + toX) / 2;
+  const controlY = Math.min(fromY, toY) - Math.max(10, Math.min(26, Math.abs(toX - fromX) * 0.16));
+  return Array.from({ length: TRANSFER_POINTS + 1 }, (_, index) => {
+    const t = index / TRANSFER_POINTS;
+    const inverse = 1 - t;
+    return {
+      x: inverse * inverse * fromX + 2 * inverse * t * controlX + t * t * toX,
+      y: inverse * inverse * fromY + 2 * inverse * t * controlY + t * t * toY,
+    };
+  });
+}
+
+function pathFromPoints(points: Array<{ x: number; y: number }>): string {
+  return points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+    .join(' ');
+}
+
+function transferPath(
+  fromX: number, fromY: number, toX: number, toY: number,
+  startFraction: number, progress: number,
+): string {
+  const arcStart = pointsOnArc(fromX, fromY, 0, startFraction);
+  const curve = pointsOnCurve(fromX, fromY, toX, toY);
+  const arcEnd = pointsOnArc(toX, toY, 0, 0.09);
+  const toCurve = easeInOutCubic(Math.min(1, progress / 0.62));
+  const toNext = easeInOutCubic(Math.max(0, (progress - 0.62) / 0.38));
+  const points = arcStart.map((start, index) => {
+    const middle = curve[index];
+    let x = start.x + (middle.x - start.x) * toCurve;
+    let y = start.y + (middle.y - start.y) * toCurve;
+    if (toNext > 0) {
+      x += (arcEnd[index].x - x) * toNext;
+      y += (arcEnd[index].y - y) * toNext;
+    }
+    return { x, y };
+  });
+  return pathFromPoints(points);
+}
+
+/** O anel de progresso se desenrola em linha, viaja e se recolhe no anel seguinte. */
+function StaffTransfer({
+  fromX, fromY, toX, toY, durationMs,
+}: {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  durationMs: number;
+}) {
+  const pathRef = useRef<SVGPathElement>(null);
+  const transferMs = Math.min(320, Math.max(120, durationMs * 0.32), durationMs * 0.72);
+  const delayMs = Math.max(0, durationMs - transferMs);
+  const startFraction = durationMs > 0 ? Math.min(0.92, delayMs / durationMs) : 0;
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const path = pathRef.current;
+    if (!path) return;
+    const scroller = path.ownerSVGElement;
+    let frame = 0;
+    let timer = 0;
+    const start = () => {
+      if (!path.isConnected) return;
+      const progress = scroller?.querySelector<SVGElement>('.staff-note.is-active .staff-note-progress');
+      if (progress) progress.style.display = 'none';
+      path.style.opacity = '1';
+      const startedAt = performance.now();
+      const animate = (now: number) => {
+        if (!path.isConnected) return;
+        const t = Math.min(1, (now - startedAt) / transferMs);
+        path.setAttribute('d', transferPath(fromX, fromY, toX, toY, startFraction, t));
+        path.style.opacity = String(t > 0.86 ? Math.max(0, 1 - (t - 0.86) / 0.14) : 1);
+        if (t < 1) frame = requestAnimationFrame(animate);
+      };
+      frame = requestAnimationFrame(animate);
+    };
+    timer = window.setTimeout(start, delayMs);
+    return () => {
+      window.clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [delayMs, fromX, fromY, startFraction, toX, toY, transferMs]);
+
+  return (
+    <path
+      ref={pathRef}
+      className="staff-transfer-path"
+      d={transferPath(fromX, fromY, toX, toY, startFraction, 0)}
+      aria-hidden="true"
+    />
+  );
+}
+
 function NoteGlyph({
   x, midi, note, shape, className, accidental, clef,
 }: {
@@ -153,7 +272,7 @@ export function VocalizeStaff({
     ? Math.max(180, Math.round((noteBeats[activePatternIndex] ?? 1) * 60000 / Math.max(30, bpm)))
     : previewIndex !== null ? 450 : 0;
 
-  let transfer: { d: string; x: number; y: number; dx: number; dy: number } | null = null;
+  let transfer: { x: number; y: number; dx: number; dy: number } | null = null;
   if (
     activePatternIndex !== null
     && nextPatternIndex !== null
@@ -165,10 +284,7 @@ export function VocalizeStaff({
     const to = staffPoint(baseMidi + pattern[nextPatternIndex], fixedClef);
     const x1 = left + activePatternIndex * span;
     const x2 = left + nextPatternIndex * span;
-    transfer = {
-      d: `M ${x1} ${from.y} Q ${(x1 + x2) / 2} ${Math.min(from.y, to.y) - 12} ${x2} ${to.y}`,
-      x: x1, y: from.y, dx: x2 - x1, dy: to.y - from.y,
-    };
+    transfer = { x: x1, y: from.y, dx: x2 - x1, dy: to.y - from.y };
   }
 
   return (
@@ -191,15 +307,12 @@ export function VocalizeStaff({
       {!compactLeading && <Clef clef={fixedClef} />}
 
       {transfer && (
-        <g
-          className="staff-transfer" aria-hidden="true" key={`${activePatternIndex}-${nextPatternIndex}`}
-          style={{ '--dx': `${transfer.dx}px`, '--dy': `${transfer.dy}px` } as CSSProperties}
-        >
-          <path d={transfer.d} className="staff-transfer-path" />
-          <g className="staff-transfer-dot">
-            <circle cx={transfer.x} cy={transfer.y} r={2.4} />
-          </g>
-        </g>
+        <StaffTransfer
+          key={`${activePatternIndex}-${nextPatternIndex}`}
+          fromX={transfer.x} fromY={transfer.y}
+          toX={transfer.x + transfer.dx} toY={transfer.y + transfer.dy}
+          durationMs={focusMs}
+        />
       )}
 
       {pattern.map((offset, index) => {
