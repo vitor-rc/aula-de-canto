@@ -110,8 +110,9 @@ flowchart TD
 - `noteBeats`: duração individual de cada nota do padrão, em tempos (paralelo a
   `pattern`). Ausente = todas usam `beatsPerNote`; links antigos continuam com a
   duração global. O editor permite alongar uma nota específica sem mudar as outras.
-  A duração vale para aquela posição do padrão em **todas as voltas**; uma nota
-  longa em uma única ocorrência ainda não é modelada.
+  As opções de duração são ½, 1, 1½, 2, 3 e 4 tempos; 1½ é exibida como semínima
+  pontuada na pauta. A duração vale para aquela posição do padrão em **todas as
+  voltas**; uma nota longa em uma única ocorrência ainda não é modelada.
 - `voltaGapBeats`/`voltaGapChord`/`voltaGapChordHits`: **passagem entre voltas** —
   silêncio e, opcionalmente, tríades de referência para o aluno respirar.
   `voltaGapChordHits` escolhe um ataque sustentado (default/legado), na base da
