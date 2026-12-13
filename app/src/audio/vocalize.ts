@@ -18,6 +18,13 @@ export interface NoteRange {
 }
 
 export const MAX_NOTES = 600;
+/** Maior distância (em semitons) aceita entre uma nota do padrão e a base da volta. */
+export const MAX_PATTERN_OFFSET = 24;
+/** Menor/maior duração de uma nota, em tempos, aceita pelo schema. */
+export const MIN_NOTE_BEATS = 0.5;
+export const MAX_NOTE_BEATS = 4;
+/** Ganho relativo do acorde de passagem, para não competir com a melodia. */
+export const BREATH_CHORD_GAIN = 0.34;
 
 function patternOffsets(pattern: number[]): { min: number; max: number } {
   // O editor pode passar por um estado vazio enquanto o professor monta o padrão.
@@ -89,4 +96,143 @@ export function noteDurationSeconds(bpm: number, beatsPerNote = 1): number {
 /** Duração incluindo a contagem preparatória, que sempre usa um tempo por clique. */
 export function totalDurationSeconds(noteCount: number, bpm: number, beatsPerNote = 1, countInBeats = 0): number {
   return noteCount * noteDurationSeconds(bpm, beatsPerNote) + countInBeats * noteDurationSeconds(bpm, 1);
+}
+
+/**
+ * Duração efetiva de cada nota do padrão. O schema guarda só o que foge da
+ * duração global (`beatsPerNote`) para manter links antigos e curtos.
+ */
+export function getNoteBeats(opts: {
+  pattern: number[];
+  beatsPerNote: number;
+  noteBeats?: number[];
+}): number[] {
+  return opts.pattern.map((_, index) => opts.noteBeats?.[index] ?? opts.beatsPerNote);
+}
+
+export interface PlaybackNoteEvent {
+  kind: 'note';
+  midi: number;
+  beats: number;
+  noteIndex: number;
+  patternIndex: number;
+  volta: number; // 1-based
+}
+
+export interface PlaybackGapEvent {
+  kind: 'gap';
+  beats: number;
+  /** Acorde de respiração (MIDI); vazio = pausa em silêncio. */
+  chord: number[];
+  /** 0 = sem acorde; 1 = acorde sustentado; 2 = dois ataques ("tchan, tchan"). */
+  chordHits: number;
+  afterNoteIndex: number;
+  nextNoteIndex: number;
+}
+
+export type PlaybackEvent = PlaybackNoteEvent | PlaybackGapEvent;
+
+export interface PlaybackPlan {
+  events: PlaybackEvent[];
+  notes: number[];
+  totalBeats: number;
+  voltaCount: number;
+  noteBeats: number[];
+}
+
+export interface PlaybackPlanOptions {
+  notes: number[];
+  pattern: number[];
+  noteBeats?: number[];
+  /** Silêncio entre voltas, em tempos. */
+  gapBeats?: number;
+  /** Toca uma tríade na base da próxima volta durante a passagem. */
+  gapChord?: boolean;
+  /** 1 = acorde sustentado (default/legado); 2 = dois ataques. */
+  gapChordHits?: number;
+}
+
+/** Tríade maior (com oitava) sobre a base da próxima volta: referência e respiração. */
+export function breathChordMidis(baseMidi: number): number[] {
+  return [0, 4, 7, 12]
+    .map((interval) => baseMidi + interval)
+    .filter((midi, index, all) => midi >= 0 && midi <= 127 && all.indexOf(midi) === index);
+}
+
+/**
+ * Constrói a linha do tempo do exercício: notas com duração própria e uma
+ * passagem (pausa e/ou acorde) entre voltas. Puro, sem WebAudio.
+ */
+export function buildPlaybackPlan(opts: PlaybackPlanOptions): PlaybackPlan {
+  const { notes, pattern } = opts;
+  if (pattern.length < 1) throw new Error('Padrão precisa de pelo menos 1 nota.');
+  const noteBeats = getNoteBeats({
+    pattern,
+    beatsPerNote: 1,
+    noteBeats: opts.noteBeats,
+  });
+  const gapBeats = Math.max(0, opts.gapBeats ?? 0);
+  const gapChord = Boolean(opts.gapChord) && gapBeats > 0;
+  const gapChordHits = gapChord ? (opts.gapChordHits === 2 ? 2 : 1) : 0;
+  const events: PlaybackEvent[] = [];
+  const voltaCount = Math.ceil(notes.length / pattern.length);
+  let totalBeats = 0;
+
+  for (let index = 0; index < notes.length; index++) {
+    const patternIndex = index % pattern.length;
+    const beats = noteBeats[patternIndex];
+    if (!Number.isFinite(beats) || beats <= 0) throw new Error('Duração de nota inválida.');
+    events.push({
+      kind: 'note',
+      midi: notes[index],
+      beats,
+      noteIndex: index,
+      patternIndex,
+      volta: Math.floor(index / pattern.length) + 1,
+    });
+    totalBeats += beats;
+
+    const endOfVolta = patternIndex === pattern.length - 1;
+    const hasNextVolta = index < notes.length - 1;
+    if (endOfVolta && hasNextVolta && gapBeats > 0) {
+      const nextBase = notes[index + 1] - pattern[0];
+      events.push({
+        kind: 'gap',
+        beats: gapBeats,
+        chord: gapChord ? breathChordMidis(nextBase) : [],
+        chordHits: gapChordHits,
+        afterNoteIndex: index,
+        nextNoteIndex: index + 1,
+      });
+      totalBeats += gapBeats;
+    }
+  }
+
+  return { events, notes, totalBeats, voltaCount, noteBeats };
+}
+
+export interface VocalizeBlockLike extends ExpandOptions {
+  beatsPerNote: number;
+  noteBeats?: number[];
+  voltaGapBeats?: number;
+  voltaGapChord?: boolean;
+  voltaGapChordHits?: number;
+}
+
+/** Expande um bloco de vocalize direto para a linha do tempo tocada. */
+export function expandBlockPlan(block: VocalizeBlockLike): PlaybackPlan {
+  return buildPlaybackPlan({
+    notes: expandPattern(block),
+    pattern: block.pattern,
+    noteBeats: getNoteBeats(block),
+    gapBeats: block.voltaGapBeats ?? 0,
+    gapChord: block.voltaGapChord ?? false,
+    gapChordHits: block.voltaGapChordHits ?? 1,
+  });
+}
+
+/** Duração total da linha do tempo, incluindo passagens e contagem preparatória. */
+export function planDurationSeconds(plan: PlaybackPlan, bpm: number, countInBeats = 0): number {
+  if (plan.totalBeats === 0) return countInBeats * noteDurationSeconds(bpm, 1);
+  return totalDurationSeconds(plan.totalBeats, bpm, 1, countInBeats);
 }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VocalizePlayer } from './scheduler';
+import { buildPlaybackPlan } from './vocalize';
 
 type PendingResume = { resolve: () => void; reject: (error: Error) => void };
 type ParamEvent = { value: number; at: number; ramp: boolean };
@@ -677,6 +678,118 @@ describe('VocalizePlayer', () => {
     const oscAtStop = ctx().oscillators.length;
     step(3);
     expect(ctx().oscillators.length).toBe(oscAtStop);
+  });
+
+  it('respeita duração própria, passagem com acorde e ordem dos callbacks', () => {
+    const player = new VocalizePlayer();
+    const order: string[] = [];
+    let ends = 0;
+    const plan = buildPlaybackPlan({
+      notes: [60, 62, 64, 65, 67, 69],
+      pattern: [0, 2, 4],
+      noteBeats: [1, 1, 2],
+      gapBeats: 2,
+      gapChord: true,
+    });
+    player.playPlan(plan, 60, {
+      onNote: (index) => order.push(`note:${index}`),
+      onGap: (after) => order.push(`gap:${after}`),
+      onEnd: () => { ends++; },
+    });
+    step(12);
+    expect(order).toEqual(['note:0', 'note:1', 'note:2', 'gap:2', 'note:3', 'note:4', 'note:5']);
+    expect(ends).toBe(1);
+
+    const starts = [...new Set(ctx().oscillators.map((osc) => osc.starts[0]))].sort((a, b) => a - b);
+    // Nota longa termina em 4,06s; o acorde da passagem entra ali e a volta
+    // seguinte só começa depois dos 2 tempos de respiração.
+    expect(starts).toEqual([0.06, 1.06, 2.06, 4.06, 6.06, 7.06, 8.06]);
+    expect(ctx().oscillators).toHaveLength(20); // 6 notas + 4 do acorde, fundamental + harmônico
+  });
+
+  it('toca o acorde em dois ataques na passagem', () => {
+    const player = new VocalizePlayer();
+    let gaps = 0;
+    const plan = buildPlaybackPlan({
+      notes: [60, 62, 61, 63],
+      pattern: [0, 2],
+      noteBeats: [1, 1],
+      gapBeats: 2,
+      gapChord: true,
+      gapChordHits: 2,
+    });
+    player.playPlan(plan, 60, { onGap: () => { gaps++; } });
+    step(7);
+    expect(gaps).toBe(1);
+    const starts = [...new Set(ctx().oscillators.map((osc) => osc.starts[0]))].sort((a, b) => a - b);
+    expect(starts).toEqual([0.06, 1.06, 2.06, 3.06, 4.06, 5.06]);
+    expect(ctx().oscillators).toHaveLength(24); // 4 notas + 8 notas de acorde, fundamental + harmônico
+  });
+
+  it('ordena count-in, notas, passagem e fim na mesma execução', () => {
+    const player = new VocalizePlayer();
+    const order: string[] = [];
+    const plan = buildPlaybackPlan({
+      notes: [60, 62, 61, 63],
+      pattern: [0, 2],
+      noteBeats: [1, 1],
+      gapBeats: 1,
+      gapChord: true,
+    });
+    player.playPlan(plan, 60, {
+      onCountIn: (count) => order.push(`count:${count}`),
+      onNote: (index) => order.push(`note:${index}`),
+      onGap: () => order.push('gap'),
+      onEnd: () => order.push('end'),
+    }, 2);
+    step(8);
+    expect(order).toEqual(['count:2', 'count:1', 'note:0', 'note:1', 'gap', 'note:2', 'note:3', 'end']);
+  });
+
+  it('passagem sem acorde é silêncio, mas mantém o tempo da próxima volta', () => {
+    const player = new VocalizePlayer();
+    const notes: number[] = [];
+    const gaps: number[] = [];
+    const plan = buildPlaybackPlan({
+      notes: [60, 62, 61, 63],
+      pattern: [0, 2],
+      noteBeats: [1, 1],
+      gapBeats: 2,
+      gapChord: false,
+    });
+    player.playPlan(plan, 60, {
+      onNote: (index) => notes.push(index),
+      onGap: (after) => gaps.push(after),
+    });
+    step(7);
+    expect(notes).toEqual([0, 1, 2, 3]);
+    expect(gaps).toEqual([1]);
+    const starts = [...new Set(ctx().oscillators.map((osc) => osc.starts[0]))].sort((a, b) => a - b);
+    expect(starts).toEqual([0.06, 1.06, 4.06, 5.06]);
+    expect(ctx().oscillators).toHaveLength(8); // só as 4 notas, sem acorde
+  });
+
+  it('pré-carrega também as notas do acorde de passagem e toca tudo no piano', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8),
+    } as unknown as Response)));
+    const player = new VocalizePlayer();
+    const plan = buildPlaybackPlan({
+      notes: [60, 62, 64, 65],
+      pattern: [0, 2, 4],
+      noteBeats: [1, 1, 2],
+      gapBeats: 2,
+      gapChord: true,
+    });
+    const needed = plan.events.flatMap((event) => (event.kind === 'note' ? [event.midi] : event.chord));
+    await player.preloadPiano(needed);
+    player.playPlan(plan, 60, {});
+    expect(player.lastEngine).toBe('piano');
+    step(12);
+    const starts = ctx().bufferSources.map((source) => source.starts[0]).sort((a, b) => a - b);
+    expect(starts).toEqual([0.06, 1.06, 2.06, 4.06, 4.06, 4.06, 4.06, 6.06]);
+    expect(ctx().oscillators).toHaveLength(0);
+    expect(player.playing).toBe(false);
   });
 
   it('dispose() fecha o contexto e um novo play cria contexto novo', () => {

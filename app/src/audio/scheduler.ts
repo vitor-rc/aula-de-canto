@@ -7,18 +7,28 @@ import {
   type PianoLoadProgress,
   type PianoLoadResult,
 } from './piano';
-import { midiToFreq, noteDurationSeconds } from './vocalize';
+import {
+  BREATH_CHORD_GAIN,
+  buildPlaybackPlan,
+  midiToFreq,
+  noteDurationSeconds,
+  type PlaybackPlan,
+} from './vocalize';
 
 export interface PlayCallbacks {
   /** countdown: 3, 2, 1 (ou 4, 3, 2, 1 em links legados com countInBeats=4). */
   onCountIn?: (countdown: number, total: number) => void;
   onNote?: (index: number, midi: number) => void;
+  /** Começo de uma passagem entre voltas; índice da última nota cantada. */
+  onGap?: (afterNoteIndex: number) => void;
   onEnd?: () => void;
   onInterrupt?: () => void;
   onError?: (message: string) => void;
 }
 
 const LOOKAHEAD_S = 0.12;
+/** Evento atrasado além disso (ex.: volta do background) é pulado, não rajado. */
+const LATE_EVENT_S = 0.15;
 const TIMER_MS = 25;
 const RESUME_TIMEOUT_MS = 2000;
 const AUDIO_NOT_READY_MSG = 'O navegador não liberou o áudio.';
@@ -126,8 +136,25 @@ export class VocalizePlayer {
     } catch { /* preview é opcional: silêncio é aceitável */ }
   }
 
+  /** Atalho para uma sequência uniforme (preview, testes e links antigos). */
   play(notes: number[], bpm: number, beatsPerNote: number, cb: PlayCallbacks = {}, countInBeats = 0) {
-    if (notes.length === 0) {
+    const plan = buildPlaybackPlan({
+      notes,
+      pattern: [0],
+      noteBeats: [beatsPerNote],
+      gapBeats: 0,
+    });
+    this.playPlan(plan, bpm, cb, countInBeats);
+  }
+
+  /**
+   * Toca uma linha do tempo já expandida: notas com durações próprias e
+   * passagens (pausa/acorde) entre voltas. O relógio continua sendo o do
+   * AudioContext; `setTimeout` só reflete eventos na UI.
+   */
+  playPlan(plan: PlaybackPlan, bpm: number, cb: PlayCallbacks = {}, countInBeats = 0) {
+    const events = plan.events;
+    if (events.length === 0) {
       this.stop(false);
       cb.onEnd?.();
       return;
@@ -141,9 +168,15 @@ export class VocalizePlayer {
       return;
     }
 
-    const dur = noteDurationSeconds(bpm, beatsPerNote);
     const beatDuration = noteDurationSeconds(bpm, 1);
     const countIn = Number.isFinite(countInBeats) ? Math.max(0, Math.min(8, Math.round(countInBeats))) : 0;
+    const eventStartBeats: number[] = [];
+    let totalBeats = 0;
+    for (const event of events) {
+      eventStartBeats.push(totalBeats);
+      totalBeats += event.beats;
+    }
+    const allMidis = events.flatMap((event) => (event.kind === 'note' ? [event.midi] : event.chord));
     const generation = ++this.playGeneration;
     this.callbacks = cb;
     this.playing = true;
@@ -153,7 +186,7 @@ export class VocalizePlayer {
 
     const fail = (message: string) => this.failPlayback(generation, cb, message);
     let engine: 'piano' | 'synth' =
-      this.pianoAvailable && this.piano?.isReadyFor(notes) ? 'piano' : 'synth';
+      this.pianoAvailable && this.piano?.isReadyFor(allMidis) ? 'piano' : 'synth';
     this.lastEngine = engine;
 
     const start = () => {
@@ -170,13 +203,16 @@ export class VocalizePlayer {
       }
       this.started = true;
 
-      let index = 0;
-      let nextTime = ctx.currentTime + 0.06;
+      let eventIndex = 0;
       let endScheduled = false;
+      const baseTime = ctx.currentTime + 0.06;
+      // A primeira nota entra no tempo seguinte ao "1" do count-in.
+      const notesStartTime = baseTime + countIn * beatDuration;
+      const eventTimes = eventStartBeats.map((beats) => notesStartTime + beats * beatDuration);
+      const endTime = notesStartTime + totalBeats * beatDuration;
 
-      // Cliques no mesmo relógio das notas; a primeira nota entra no tempo seguinte ao "1".
       for (let beat = 0; beat < countIn; beat++) {
-        const at = nextTime;
+        const at = baseTime + beat * beatDuration;
         this.scheduleClick(at, beat === countIn - 1);
         if (cb.onCountIn) {
           const delay = Math.max(0, (at - ctx.currentTime) * 1000);
@@ -186,12 +222,11 @@ export class VocalizePlayer {
           }, delay);
           this.uiTimeouts.push(t);
         }
-        nextTime += beatDuration;
       }
 
       const finish = () => {
         if (this.timer) { clearInterval(this.timer); this.timer = null; }
-        const endDelay = Math.max(0, (nextTime - ctx.currentTime) * 1000);
+        const endDelay = Math.max(0, (endTime - ctx.currentTime) * 1000);
         const t = setTimeout(() => {
           if (generation !== this.playGeneration) return;
           this.clearResumeTimer();
@@ -208,40 +243,69 @@ export class VocalizePlayer {
       const tick = () => {
         try {
           const now = ctx.currentTime;
-          // Voltou de background com o timer estrangulado: pula as notas vencidas
+          // Voltou de background com o timer estrangulado: pula eventos vencidos
           // em vez de agendar uma rajada com horários no passado.
-          if (nextTime < now) {
-            const skip = Math.floor((now - nextTime) / dur);
-            if (skip > 0) { index += skip; nextTime += skip * dur; }
-            if (nextTime < now) nextTime = now + 0.06;
+          while (eventIndex < events.length && eventTimes[eventIndex] < now - LATE_EVENT_S) {
+            eventIndex++;
           }
-          while (index < notes.length && nextTime < now + LOOKAHEAD_S) {
-            const midi = notes[index];
-            const at = nextTime;
-            const idx = index;
-            const accent = idx === 0;
-            const playedByPiano =
-              engine === 'piano' && this.piano?.start(midi, at, dur, accent ? PIANO_ACCENT_GAIN : 1);
-            if (!playedByPiano) {
-              if (engine === 'piano') {
-                // Se uma amostra falhar no meio, cai para o synth sem interromper o exercício.
-                engine = 'synth';
-                this.lastEngine = 'synth';
+          while (eventIndex < events.length && eventTimes[eventIndex] < now + LOOKAHEAD_S) {
+            const event = events[eventIndex];
+            const at = Math.max(eventTimes[eventIndex], now + 0.005);
+            const duration = event.beats * beatDuration;
+            if (event.kind === 'note') {
+              const accent = event.noteIndex === 0;
+              const playedByPiano =
+                engine === 'piano' && this.piano?.start(event.midi, at, duration, accent ? PIANO_ACCENT_GAIN : 1);
+              if (!playedByPiano) {
+                if (engine === 'piano') {
+                  // Se uma amostra falhar no meio, cai para o synth sem interromper o exercício.
+                  engine = 'synth';
+                  this.lastEngine = 'synth';
+                }
+                this.scheduleTone(event.midi, at, duration, accent ? 1.08 : 1);
               }
-              this.scheduleTone(midi, at, dur, accent ? 1.08 : 1);
+              if (cb.onNote) {
+                const delay = Math.max(0, (at - now) * 1000);
+                const t = setTimeout(() => {
+                  if (generation !== this.playGeneration || !this.playing) return;
+                  cb.onNote!(event.noteIndex, event.midi);
+                }, delay);
+                this.uiTimeouts.push(t);
+              }
+            } else {
+              if (event.chord.length > 0) {
+                const hits = event.chordHits === 2 ? 2 : 1;
+                const hitSpan = duration / hits;
+                // Um ataque sustenta a passagem; dois imitam o "tchan, tchan".
+                const hitDuration = hitSpan * (hits === 1 ? 0.92 : 0.78);
+                for (let hit = 0; hit < hits; hit++) {
+                  const hitAt = at + hit * hitSpan;
+                  for (const midi of event.chord) {
+                    const playedByPiano =
+                      engine === 'piano' && this.piano?.start(midi, hitAt, hitDuration, BREATH_CHORD_GAIN);
+                    if (!playedByPiano) {
+                      if (engine === 'piano') {
+                        engine = 'synth';
+                        this.lastEngine = 'synth';
+                      }
+                      // No synth as quatro vozes somam em fase: segura um pouco mais.
+                      this.scheduleTone(midi, hitAt, hitDuration, BREATH_CHORD_GAIN * 0.55);
+                    }
+                  }
+                }
+              }
+              if (cb.onGap) {
+                const delay = Math.max(0, (at - now) * 1000);
+                const t = setTimeout(() => {
+                  if (generation !== this.playGeneration || !this.playing) return;
+                  cb.onGap!(event.afterNoteIndex);
+                }, delay);
+                this.uiTimeouts.push(t);
+              }
             }
-            if (cb.onNote) {
-              const delay = Math.max(0, (at - now) * 1000);
-              const t = setTimeout(() => {
-                if (generation !== this.playGeneration || !this.playing) return;
-                cb.onNote!(idx, midi);
-              }, delay);
-              this.uiTimeouts.push(t);
-            }
-            nextTime += dur;
-            index++;
+            eventIndex++;
           }
-          if (index >= notes.length && !endScheduled) {
+          if (eventIndex >= events.length && !endScheduled) {
             endScheduled = true;
             finish();
           }
@@ -250,7 +314,7 @@ export class VocalizePlayer {
         }
       };
       tick();
-      if (this.playing && index < notes.length) this.timer = setInterval(tick, TIMER_MS);
+      if (this.playing && eventIndex < events.length) this.timer = setInterval(tick, TIMER_MS);
     };
 
     // Uma exceção ao criar nós (contexto fechado no meio, etc.) não pode deixar
