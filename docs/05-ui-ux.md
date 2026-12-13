@@ -64,6 +64,16 @@
 - O foco por teclado no piano desenha o anel **dentro** da tecla (o scroller
   recorta o contorno externo) e o tab stop acompanha a nota onde a lição parou.
   Durante a execução, o piano decorativo fica fora da ordem de tabulação.
+- A **nota ativa** tem um ciclo de vida visível: ataque (halo cresce), sustentação
+  (halo estável) e saída (halo e anel se apagam). Um anel de progresso ao redor
+  da nota avança durante a duração real dela, então notas de 1, 1½ ou 2 tempos
+  mostram o tempo proporcional. Perto do fim, um pequeno cometa percorre uma
+  trilha pontilhada até a próxima nota e “entrega” o destaque a ela.
+- A próxima nota **não** recebe figura pontilhada nem círculo extra: a
+  transferência e a própria ordem do padrão já indicam qual vem. O pontilhado
+  antigo foi removido para não competir com a animação principal.
+- Fora da execução, clicar/tocar uma nota da partitura também toca a animação
+  curta de preview, com a mesma linguagem de ataque, sustentação e saída.
 - No fim do áudio, o exercício é **marcado como feito automaticamente** (o aluno
   ainda pode desmarcar em “Feito”). Isso mantém a visão geral coerente com o que
   acabou de ser cantado e simplifica o próximo passo.
@@ -78,7 +88,8 @@
 | troca de exercício | fade + entrada do conteúdo | chave por exercício |
 | troca de volta | a partitura desliza para centrar a volta | `.staff-scroll` |
 | troca de nota | o nome da nota faz um fade curto (190 ms) | `.now-name` |
-| nota ativa | halo âmbar com `transform-box: fill-box` | `.staff-note-halo` |
+| nota ativa | halo com ataque/sustentação/saída + anel de progresso na duração da nota | `.staff-note-halo`, `.staff-note-progress` |
+| passagem de foco | cometa pontilhado da nota atual até a próxima | `.staff-transfer` |
 | contagem | disco entra, número dá um pulo; anel pulsa | `.count-in-*` |
 | progresso | segmento atual fica âmbar; concluídos viram verde | `.volta-seg` |
 | piano | auto-follow só quando a tecla se aproxima da borda | `.piano-scroll` |
@@ -107,6 +118,33 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
 - O `main` da prática reserva espaço para o rodapé fixo; o editor reserva espaço
   para a barra fixa de link. Nenhum controle fica atrás das barras.
 
+## Modo professor
+
+- A página é dividida em três etapas visíveis: **1 A lição**, **2 Exercícios** e
+  **3 Compartilhar**. O resumo mostra a contagem de exercícios, vocalizes e textos.
+- Os blocos de exercício são **recolhíveis**: o cabeçalho mostra tipo, título e um
+  resumo (categoria do texto ou padrão, extensão e BPM do vocalize). “Recolher
+  todos”/“Expandir todos” alterna a lista inteira; novos blocos abrem já expandidos.
+- **Biblioteca pesquisável** (`+ Da biblioteca`): busca por nome, categoria ou
+  objetivo, filtros por categoria e cartões com a instrução. Serve tanto para
+  adicionar um exercício novo quanto para trocar o texto de um bloco existente.
+  O catálogo tem 22 exercícios de aquecimento, respiração/apoio, vibração,
+  extensão, afinação e dicção.
+- Cada bloco pode ser **duplicado** (útil para variações) e reordenado. As setas
+  de mover desabilitam nas bordas; remover mostra um aviso com **Desfazer**.
+  A barra fixa traz “Prévia” e “Copiar link”, com o aviso de endereço local/link longo.
+- **Validação por bloco:** um erro de padrão/extensão aparece junto ao padrão e
+  vira o selo “Corrigir” no cabeçalho, mesmo recolhido. A barra fixa conta os
+  exercícios com problema e leva ao primeiro ao ser clicada.
+- **Preview do professor** usa a contagem preparatória e duas voltas, com botão
+  “Parar” e estado `aria-pressed`; o resumo mostra a sequência e a duração.
+- A extensão tem botões **Ouvir** para as notas grave/aguda; o select do agudo
+  só oferece notas acima da grave. O BPM tem slider + campo numérico (30–240).
+- Lição sem exercícios ganha um **estado vazio** com as ações de adicionar, em vez
+  do banner de rascunho recuperado; o link só orienta adicionar o primeiro exercício.
+- O rascunho continua salvo em `localStorage`; o link do aluno só carrega o
+  `exerciseId` do catálogo, não o texto inteiro.
+
 ## Acessibilidade
 
 - Alvos de toque principais ≥ 44×44 px; as teclas brancas do piano ficam em
@@ -126,6 +164,9 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
 - Contraste mínimo 4,5:1 nos textos pequenos. O âmbar usa tinta escura
   (`--accent-ink`), não branco.
 - O rodapé fixo respeita `safe-area-inset-bottom`; o topo, `safe-area-inset-top`.
+- A biblioteca do professor é um `dialog` com foco inicial na busca, fecha com
+  Escape ou clique no fundo e mantém os filtros como botões `aria-pressed`. Os
+  blocos usam `aria-expanded`/`aria-controls` para anunciar o recolhimento.
 
 ## Limites conhecidos / próximos passos
 

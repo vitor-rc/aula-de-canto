@@ -25,7 +25,8 @@ gatilho concreto (doc 02).
 
 ## App (`app/`)
 
-MVP implementado: editor do professor (`#/criar`), player do aluno via link
+MVP implementado: editor do professor (`#/criar`) com biblioteca pesquisável,
+blocos recolhíveis e prévia; player do aluno via link
 (`#/a/…`) com visão geral e prática focada (partitura/piano deslizante + faixa de voltas),
 padrão de 7↓ a 12ª, duração por nota, respiração/acorde entre voltas (um ou dois
 ataques, o segundo com o dobro da duração), marcação automática de exercício

@@ -28,10 +28,13 @@ aviso, sem piano.
 O foco é continuidade: a abertura da prática e a troca de exercício têm uma
 transição curta; o cartão de nota, a partitura e a faixa de voltas acompanham a
 nota/volta atual; a partitura desliza para centrar a volta e o piano acompanha a
-nota com scroll suave. No fim, o exercício é marcado como feito automaticamente
+nota com scroll suave. A nota ativa tem ataque, sustentação e saída com anel de
+progresso na duração real; um cometa liga visualmente a nota atual à próxima, que
+não recebe mais figura pontilhada. No fim, o exercício é marcado como feito automaticamente
 e o rodapé passa a oferecer o próximo exercício (ou “Concluir lição”), com
-“Repetir” ao lado. O editor do professor tem uma barra fixa com o link pronto, contagem de
-exercícios e avisos de endereço local/URL longa. Tudo respeita
+“Repetir” ao lado. O editor do professor organiza a montagem em três etapas,
+tem blocos recolhíveis/duplicáveis, biblioteca pesquisável com 22 exercícios de
+texto e prévia na barra fixa. Tudo respeita
 `prefers-reduced-motion`.
 
 As claves de sol e fá são paths SVG de domínio público do Wikimedia Commons —
@@ -63,7 +66,7 @@ npm run lint
 src/domain/   tipos Lesson/Block, schema v1, encode/decode da URL, presets, graus, notas BR
 src/audio/    expandPattern/linha do tempo (puro), piano amostrado + fallback, scheduler WebAudio
 public/audio/piano/  14 samples MP + NOTICE (domínio público)
-src/content/  catálogo de exercícios de texto (exerciseId) + lição de exemplo
+src/content/  catálogo de 22 exercícios de texto (exerciseId) + lição de exemplo
 src/ui/       Player (visão geral + prática), Editor, musicVisual
 src/ui/components/  PianoKeyboard, VocalizeStaff, VocalizeStaffStrip e ícones SVG inline
 public/NOTICE.txt   atribuição das claves de sol e fá (Wikimedia, PD)
