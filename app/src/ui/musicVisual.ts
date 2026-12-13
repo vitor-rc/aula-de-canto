@@ -98,11 +98,12 @@ const WHITE_PITCH_CLASSES = new Set([0, 2, 4, 5, 7, 9, 11]);
  * C..C. O player mostra um viewport deslizante dessa faixa; no desktop/mobile o
  * aluno pode rolar horizontalmente e a reprodução acompanha a nota atual.
  */
-export function keyboardStrip(lowMidi: number, highMidi: number): KeyboardStrip {
+export function keyboardStrip(lowMidi: number, highMidi: number, extraOctaves = 0): KeyboardStrip {
+  const extra = Math.max(0, Math.trunc(extraOctaves)) * 12;
   const lowOctave = Math.floor(Math.round(lowMidi) / 12) * 12;
   const highOctave = Math.ceil(Math.round(highMidi) / 12) * 12;
-  const startMidi = Math.min(lowOctave, highOctave);
-  const endMidi = Math.max(lowOctave, highOctave);
+  const startMidi = Math.max(12, Math.min(lowOctave, highOctave) - extra);
+  const endMidi = Math.min(108, Math.max(lowOctave, highOctave) + extra);
   const whites: number[] = [];
   const blacks: number[] = [];
   for (let midi = startMidi; midi <= endMidi; midi++) {

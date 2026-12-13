@@ -209,6 +209,18 @@ describe('renderização do player', () => {
     expect(markup).toContain('data-midi="62"');
   });
 
+  it('permite ouvir notas fora da extensão quando o piano está ocioso', () => {
+    const markup = renderToStaticMarkup(
+      <PianoKeyboard
+        anchorMidi={48} activeMidi={null} nextMidi={null}
+        lowMidi={48} highMidi={60} interactive
+      />,
+    );
+    expect(markup).toContain('data-midi="36"');
+    expect(markup).toContain('fora da extensão');
+    expect(markup).not.toMatch(/data-midi="36"[^>]*disabled/);
+  });
+
   it('expõe a nota atual do piano para leitores de tela quando não interativo', () => {
     const markup = renderToStaticMarkup(
       <PianoKeyboard

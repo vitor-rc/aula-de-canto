@@ -63,6 +63,12 @@ describe('musicVisual — teclado e volta', () => {
     expect(wide.whites).toHaveLength(15);
     expect(wide.blacks).toContain(49);
     expect(wide.blacks).toContain(70);
+
+    const expanded = keyboardStrip(48, 60, 2);
+    expect(expanded.startMidi).toBe(24);
+    expect(expanded.endMidi).toBe(84);
+    expect(expanded.whites[0]).toBe(24);
+    expect(expanded.whites.at(-1)).toBe(84);
   });
 
   it('calcula grau, volta, base e total de voltas', () => {

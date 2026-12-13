@@ -651,7 +651,9 @@ button.piano-key:not(.is-outside):hover { background: #fbf8f2; }
 button.piano-key:active { transform: translateY(1px) scale(0.99); }
 .piano-key.is-active { background: var(--accent); border-color: #d99b32; color: var(--accent-ink); box-shadow: inset 0 -3px 0 #c98d2c; }
 .piano-key.is-next { border-color: #ecd3a8; background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 -3px 0 #e7c78f; }
-.piano-key.is-outside { background: #f4efe6; border-color: #e9e1d3; color: #b3aa9b; box-shadow: none; cursor: default; }
+.piano-key.is-outside { background: #f4efe6; border-color: #e9e1d3; color: #b3aa9b; box-shadow: none; }
+button.piano-key.is-outside:hover { background: #fbf7ef; border-color: var(--line-strong); color: var(--muted); }
+.piano-card.is-decorative .piano-key { cursor: default; }
 .piano-key:disabled { cursor: default; }
 .piano-black {
   position: absolute; top: 0; z-index: 2; height: 60%; min-width: 0; padding: 0;

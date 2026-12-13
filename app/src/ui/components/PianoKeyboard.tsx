@@ -20,10 +20,11 @@ const KEY_MIN_WIDTH = 34;
 export function PianoKeyboard({
   anchorMidi, activeMidi = null, nextMidi = null, lowMidi, highMidi, interactive, hint, followToken, onPreview,
 }: PianoKeyboardProps) {
-  const strip = keyboardStrip(lowMidi, highMidi);
+  // Fora da execução o aluno pode explorar várias oitavas ao redor da lição.
+  const strip = keyboardStrip(lowMidi, highMidi, 2);
   const allMidis = [...strip.whites, ...strip.blacks].sort((a, b) => a - b);
   const inRange = (midi: number) => midi >= lowMidi && midi <= highMidi;
-  const available = allMidis.filter(inRange);
+  const available = allMidis;
   const [focusMidi, setFocusMidi] = useState(anchorMidi ?? lowMidi);
   const [canPan, setCanPan] = useState(false);
   const focusable = available.includes(focusMidi) ? focusMidi : available[0] ?? allMidis[0] ?? lowMidi;
@@ -35,8 +36,8 @@ export function PianoKeyboard({
     ? 'Toque para ouvir · deslize'
     : baseLabel;
   const pianoAriaLabel = activeMidi !== null
-    ? `Piano, ${rangeLabel}. Nota atual ${formatNoteBR(activeMidi)}${nextMidi !== null ? `, próxima ${formatNoteBR(nextMidi)}` : ''}.`
-    : `Piano, ${rangeLabel}. ${label}`;
+    ? `Piano, ${rangeLabel} com notas ao redor. Nota atual ${formatNoteBR(activeMidi)}${nextMidi !== null ? `, próxima ${formatNoteBR(nextMidi)}` : ''}.`
+    : `Piano, ${rangeLabel} com notas ao redor. ${label}`;
 
   const keyClass = (midi: number, base: string) => [
     base,
@@ -135,7 +136,7 @@ export function PianoKeyboard({
 
       <div
         className={`piano-scroll ${canPan ? 'is-overflowing' : ''}`} ref={scrollRef} role="group"
-        aria-label={`Teclado de ${rangeLabel}.${canPan ? ' Deslize para navegar;' : ''} use as setas para mover o foco.`}
+        aria-label={`Teclado de ${rangeLabel} com notas ao redor.${canPan ? ' Deslize para navegar;' : ''} use as setas para mover o foco.`}
         onKeyDown={onKeyDown}
       >
         <div className="piano-strip" style={stripStyle}>
@@ -147,8 +148,7 @@ export function PianoKeyboard({
                 className={keyClass(midi, 'piano-key piano-white')}
                 data-midi={midi}
                 tabIndex={midi === focusable ? 0 : -1}
-                aria-label={`Ouvir ${formatNoteBR(midi)}`}
-                disabled={!inRange(midi)}
+                aria-label={`Ouvir ${formatNoteBR(midi)}${inRange(midi) ? '' : ' (fora da extensão)'}`}
                 onFocus={() => setFocusMidi(midi)}
                 onClick={() => onPreview?.(midi)}
               >
@@ -170,8 +170,7 @@ export function PianoKeyboard({
                 data-midi={midi}
                 style={blackStyle(midi)}
                 tabIndex={midi === focusable ? 0 : -1}
-                aria-label={`Ouvir ${formatNoteBR(midi)}`}
-                disabled={!inRange(midi)}
+                aria-label={`Ouvir ${formatNoteBR(midi)}${inRange(midi) ? '' : ' (fora da extensão)'}`}
                 onFocus={() => setFocusMidi(midi)}
                 onClick={() => onPreview?.(midi)}
               />
