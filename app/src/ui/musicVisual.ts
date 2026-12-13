@@ -100,10 +100,16 @@ const WHITE_PITCH_CLASSES = new Set([0, 2, 4, 5, 7, 9, 11]);
  */
 export function keyboardStrip(lowMidi: number, highMidi: number, extraOctaves = 0): KeyboardStrip {
   const extra = Math.max(0, Math.trunc(extraOctaves)) * 12;
-  const lowOctave = Math.floor(Math.round(lowMidi) / 12) * 12;
-  const highOctave = Math.ceil(Math.round(highMidi) / 12) * 12;
-  const startMidi = Math.max(12, Math.min(lowOctave, highOctave) - extra);
-  const endMidi = Math.min(108, Math.max(lowOctave, highOctave) + extra);
+  const roundedLow = Math.round(lowMidi);
+  const roundedHigh = Math.round(highMidi);
+  const lowOctave = Math.floor(roundedLow / 12) * 12;
+  const highOctave = Math.ceil(roundedHigh / 12) * 12;
+  // As oitavas extras podem ser limitadas, mas nunca a extensão real da lição:
+  // notas extremas precisam existir na faixa para o auto-follow e o destaque.
+  const lessonLow = Math.min(lowOctave, roundedLow);
+  const lessonHigh = Math.max(highOctave, roundedHigh);
+  const startMidi = Math.max(0, lessonLow - extra);
+  const endMidi = Math.min(127, lessonHigh + extra);
   const whites: number[] = [];
   const blacks: number[] = [];
   for (let midi = startMidi; midi <= endMidi; midi++) {

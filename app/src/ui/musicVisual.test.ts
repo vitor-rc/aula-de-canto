@@ -69,6 +69,14 @@ describe('musicVisual — teclado e volta', () => {
     expect(expanded.endMidi).toBe(84);
     expect(expanded.whites[0]).toBe(24);
     expect(expanded.whites.at(-1)).toBe(84);
+
+    // As oitavas extras nunca podem cortar a extensão real da lição.
+    const low = keyboardStrip(0, 25, 2);
+    expect(low.startMidi).toBe(0);
+    expect([...low.whites, ...low.blacks]).toEqual(expect.arrayContaining([0, 12, 25]));
+    const high = keyboardStrip(95, 120, 2);
+    expect(high.endMidi).toBe(127);
+    expect([...high.whites, ...high.blacks]).toEqual(expect.arrayContaining([95, 108, 120]));
   });
 
   it('calcula grau, volta, base e total de voltas', () => {

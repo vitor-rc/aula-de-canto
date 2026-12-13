@@ -27,6 +27,7 @@ export function PianoKeyboard({
   const available = allMidis;
   const [focusMidi, setFocusMidi] = useState(anchorMidi ?? lowMidi);
   const [canPan, setCanPan] = useState(false);
+  const focusTouchedRef = useRef(false);
   const focusable = available.includes(focusMidi) ? focusMidi : available[0] ?? allMidis[0] ?? lowMidi;
   const scrollRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(false);
@@ -74,6 +75,15 @@ export function PianoKeyboard({
     };
   }, [lowMidi, highMidi]);
 
+  // Ao voltar ao piano ocioso, o tab stop acompanha a nota onde a lição parou.
+  useEffect(() => {
+    if (!interactive) {
+      focusTouchedRef.current = false;
+      return;
+    }
+    if (!focusTouchedRef.current && anchorMidi !== undefined) setFocusMidi(anchorMidi);
+  }, [interactive, anchorMidi]);
+
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
@@ -98,6 +108,7 @@ export function PianoKeyboard({
   }, [anchorMidi, activeMidi, followToken]);
 
   const moveFocus = (target: number) => {
+    focusTouchedRef.current = true;
     setFocusMidi(target);
     requestAnimationFrame(() => {
       scrollRef.current
@@ -135,8 +146,12 @@ export function PianoKeyboard({
       </div>
 
       <div
-        className={`piano-scroll ${canPan ? 'is-overflowing' : ''}`} ref={scrollRef} role="group"
-        aria-label={`Teclado de ${rangeLabel} com notas ao redor.${canPan ? ' Deslize para navegar;' : ''} use as setas para mover o foco.`}
+        className={`piano-scroll ${canPan ? 'is-overflowing' : ''}`} ref={scrollRef}
+        role={interactive ? 'group' : undefined}
+        tabIndex={interactive ? undefined : -1}
+        aria-label={interactive
+          ? `Teclado de ${rangeLabel} com notas ao redor.${canPan ? ' Deslize para navegar;' : ''} use as setas para mover o foco.`
+          : undefined}
         onKeyDown={onKeyDown}
       >
         <div className="piano-strip" style={stripStyle}>
@@ -149,7 +164,10 @@ export function PianoKeyboard({
                 data-midi={midi}
                 tabIndex={midi === focusable ? 0 : -1}
                 aria-label={`Ouvir ${formatNoteBR(midi)}${inRange(midi) ? '' : ' (fora da extensão)'}`}
-                onFocus={() => setFocusMidi(midi)}
+                onFocus={() => {
+                  focusTouchedRef.current = true;
+                  setFocusMidi(midi);
+                }}
                 onClick={() => onPreview?.(midi)}
               >
                 <span>{formatNoteBR(midi)}</span>
@@ -171,7 +189,10 @@ export function PianoKeyboard({
                 style={blackStyle(midi)}
                 tabIndex={midi === focusable ? 0 : -1}
                 aria-label={`Ouvir ${formatNoteBR(midi)}${inRange(midi) ? '' : ' (fora da extensão)'}`}
-                onFocus={() => setFocusMidi(midi)}
+                onFocus={() => {
+                  focusTouchedRef.current = true;
+                  setFocusMidi(midi);
+                }}
                 onClick={() => onPreview?.(midi)}
               />
             ) : (

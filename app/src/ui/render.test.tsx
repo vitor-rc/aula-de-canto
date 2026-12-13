@@ -221,6 +221,17 @@ describe('renderização do player', () => {
     expect(markup).not.toMatch(/data-midi="36"[^>]*disabled/);
   });
 
+  it('mantém o tab stop na nota atual e não no início da faixa', () => {
+    const markup = renderToStaticMarkup(
+      <PianoKeyboard
+        anchorMidi={60} activeMidi={null} nextMidi={null}
+        lowMidi={48} highMidi={60} interactive
+      />,
+    );
+    expect(markup).toMatch(/data-midi="60"[^>]*tabindex="0"/);
+    expect(markup).not.toMatch(/data-midi="36"[^>]*tabindex="0"/);
+  });
+
   it('expõe a nota atual do piano para leitores de tela quando não interativo', () => {
     const markup = renderToStaticMarkup(
       <PianoKeyboard
@@ -230,6 +241,8 @@ describe('renderização do player', () => {
     );
     expect(markup).toContain('role="img"');
     expect(markup).toContain('Nota atual Dó3, próxima Ré3');
+    expect(markup).not.toContain('role="group"');
+    expect(markup).toContain('tabindex="-1"');
   });
 
   it('renderiza a prática de texto sem piano', () => {
