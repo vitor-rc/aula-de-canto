@@ -113,9 +113,10 @@ flowchart TD
   A duração vale para aquela posição do padrão em **todas as voltas**; uma nota
   longa em uma única ocorrência ainda não é modelada.
 - `voltaGapBeats`/`voltaGapChord`/`voltaGapChordHits`: **passagem entre voltas** —
-  silêncio e, opcionalmente, uma tríade na base da próxima volta para o aluno
-  respirar. `voltaGapChordHits` escolhe um ataque sustentado (default/legado) ou
-  dois ataques (“tchan, tchan”). Ausentes em links antigos = 0/false/1; exercícios
+  silêncio e, opcionalmente, tríades de referência para o aluno respirar.
+  `voltaGapChordHits` escolhe um ataque sustentado (default/legado), na base da
+  próxima volta, ou dois ataques (“tchan, tchan”), na base da volta que termina e
+  depois na base da próxima. Ausentes em links antigos = 0/false/1; exercícios
   novos usam 2 tempos e um ataque; a demo usa dois ataques (G11).
 - `countInBeats`: cliques de preparação antes da primeira nota. Exercícios novos
   usam 3 (contagem 3-2-1); links antigos sem o campo usam 0, e links que já tinham
@@ -131,8 +132,8 @@ flowchart TD
 - **Padrão**: a fórmula melódica de uma volta (1-2-3-2-1, 1-3-5-8-3-5-3-1…).
 - **Volta**: uma repetição do padrão numa nota-base; a extensão inteira é a
   sequência de voltas transpostas.
-- **Passagem**: pausa de respiração entre voltas, com acorde opcional que dá a
-  base da próxima entrada.
+- **Passagem**: pausa de respiração entre voltas, com acordes opcionais que dão
+  a base da próxima entrada (e, em dois ataques, a transição desde a anterior).
 - **Duração por nota**: cada nota do padrão pode ter seu próprio número de tempos.
 - **Extensão/tessitura**: do grave ao agudo que o professor liberou para aquele
   aluno naquele exercício.
@@ -155,6 +156,6 @@ muda só o ponto indicado.
 | G8 | Bruno edita a lição pelo celular ou pelo computador? | Editor usável nos dois, mas pensado desktop-first (montar padrão é tarefa de bancada). | Priorizar touch/teclado virtual no editor. |
 | G9 | A extensão limita as bases ou todas as notas cantadas? | **Configurável por exercício** (`rangeMode`), pois os dois usos existem. Novo vocalize: `'sounding'`; links antigos: `'base'`. Player/editor sempre mostram a extensão cantada e, se diferente, as bases. | Afeta `getBaseRange()`, validação, payload, rótulos e resumo das faixas; não exige outra versão de URL porque o default legado é explícito. |
 | G10 | Há preparação antes de cantar? | **3 cliques (3-2-1)** em exercícios novos, configurável para 0/2/3. Links antigos sem `countInBeats`: 0; links com 4 continuam 4 (4-3-2-1) e aparecem como opção legada. O clique é percussivo e distinto do piano; a primeira nota entra no tempo seguinte ao “1”. A respiração **entre** voltas é o G11. | O scheduler já usa o mesmo relógio para cliques e notas; ajustar o campo não muda o domínio. |
-| G11 | Como o aluno respira entre voltas? | **Passagem configurável por exercício**: `voltaGapBeats` (0–8; novos = 2), `voltaGapChord` (novos = `true`) e `voltaGapChordHits` (1 = sustentado/default, 2 = “tchan, tchan”). O acorde é uma tríade maior na **base da próxima volta**, com ataque suave; a próxima nota entra depois da passagem. Links antigos emendam (0/false/1). A demo usa dois ataques, seguindo o gesto imitado no 22.03.17 (doc 04); passagem mais elaborada (progressão/cadência) fica para quando a necessidade aparecer. | Muda só o gerador da linha do tempo e a duração; a extensão cantada não muda. |
+| G11 | Como o aluno respira entre voltas? | **Passagem configurável por exercício**: `voltaGapBeats` (0–8; novos = 2), `voltaGapChord` (novos = `true`) e `voltaGapChordHits` (1 = sustentado/default, 2 = “tchan, tchan”). Com um ataque, a tríade maior é a **base da próxima volta**; com dois, o primeiro ataque é a **base da volta que termina** e o segundo a **base da próxima**. A próxima nota entra depois da passagem. Links antigos emendam (0/false/1). A demo usa dois ataques, seguindo o gesto imitado no 22.03.17 (doc 04); passagem mais elaborada (progressão/cadência) fica para quando a necessidade aparecer. | Muda só o gerador da linha do tempo e a duração; a extensão cantada não muda. |
 | G12 | Uma nota específica pode durar mais? | **Sim**: `noteBeats[]` paralelo ao padrão; ausente = `beatsPerNote` em todas (legado). O editor tem uma duração por nota, além da duração padrão que se aplica a todas. A duração é por posição do padrão e se repete em cada volta; ocorrência isolada fica para quando aparecer. | O scheduler, a pauta e o total de duração passam a usar a linha do tempo por nota; o link cresce um pouco. |
 | G13 | Link por lição ou perfil do aluno? | **Link por lição** no MVP. Bruno: "não é um problema" e "não é a ideia inicial, mas também não é um problema". Perfil/liberação por aluno no servidor exige backend (fase 3). | Antecipa backend/login; o `LessonJSON v1` já serve de payload. |

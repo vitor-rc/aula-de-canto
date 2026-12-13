@@ -22,8 +22,9 @@
   é exatamente o problema que ele aponta.
 - O acorde/piano que ele pede **não existe** no exemplo cantado: ele imita
   "tchan, tchan" e fala em "acordes" no plural. A implementação agora oferece um
-  ataque sustentado e **dois ataques** de tríade na base da próxima volta; a demo
-  usa dois, mas o voicing ainda é uma aproximação, não uma transcrição.
+  ataque sustentado na base da próxima volta e **dois ataques** que fazem a
+  transição da base anterior para a próxima; a demo usa dois, mas o voicing ainda
+  é uma aproximação, não uma transcrição.
 - Em 22.04, a nota longa dura **~1,0 s**, contra ~0,2–0,4 s das vizinhas; o
   exemplo é livre, sem pulso estável. A vogal/sílaba é ambígua ("tchau"/"pam"),
   com formantes de vogal posterior arredondada; **não** há evidência de "vogal U".
@@ -83,7 +84,8 @@
   e (b) prepare a entrada da próxima volta. A harmonia exata, o número de ataques
   e a duração não são especificados.
 - "Tchan, tchan" sugere **dois ataques**, não um único acorde sustentado. O app
-  agora toca uma tríade maior com oitava em um ou dois ataques
+  agora toca uma tríade maior com oitava: um ataque na base da próxima volta ou
+  dois ataques, primeiro na base da volta que termina e depois na da próxima
   (`voltaGapChordHits`); a demo usa dois. O voicing e o número de ataques ainda
   precisam de confirmação do Bruno.
 
@@ -143,7 +145,7 @@
 | Extensão | não especificada para esses padrões | Dó2–Dó3, Ré2–Ré4 (arpejo/nota longa) e Fá2–Fá3 (BR) | ⚠️ exemplo plausível, mas não é evidência dos áudios |
 | Vogal/sílaba | "vibração de lábios (brrr)" explícita | brrr + contagem ("um, dois, três…"); sem “vogal U” | ✅ U saiu da demo |
 | Ritmo/duração | notas ~1 tempo, legato, sem alongar a última | exemplos falados/cantados sem última longa; “Nota longa no topo” separado, com o 8º grau em 2 tempos | ✅ recurso demonstrado sem contaminar o exemplo fiel |
-| Passagem/piano | pede acorde, imita "tchan, tchan" (dois ataques) | 2 tempos de passagem + **dois ataques** de tríade na demo; opção de um ataque ou dois no editor | ✅ direção e gesto agora representados; voicing exato a confirmar |
+| Passagem/piano | pede acorde, imita "tchan, tchan" (dois ataques) | 2 tempos de passagem + **dois ataques** (anterior → próxima) na demo; opção de um ataque ou dois no editor | ✅ direção e gesto agora representados; voicing exato a confirmar |
 | Pausa | 0,30 s no exemplo, considerado curto | 2 tempos na demo; 1 tempo no exemplo de nota longa | ✅ resolve; a demo também mostra a alternativa curta |
 | Transposição | fala em semitom; exemplo canta +2 semitons | +1 semitom (default inalterado) | ⚠️ ambiguidade a confirmar; não mudamos o default |
 | Contagem | não mencionada | 3–2–1 | ⚠️ decisão de produto (doc 03), não fala do Bruno |
@@ -174,8 +176,9 @@
   1–3–5–3–1 e um exemplo separado de nota longa.
 - O BPM da demo é 80; o default de exercícios novos continua 72.
 - A vogal U saiu da demo; ficaram “brrr” e contagem.
-- A passagem da demo usa dois ataques de tríade; o editor oferece “Sem acorde”,
-  “Um acorde sustentado” e “Dois ataques (tchan, tchan)”.
+- A passagem da demo usa dois ataques (base anterior → base da próxima); o
+  editor oferece “Sem acorde”, “Um acorde sustentado” e “Dois ataques (tchan,
+  tchan)”.
 - A nota longa é uma opção por nota (`noteBeats`), com o exemplo no 8º grau.
 - A transposição default continua +1 semitom e o count-in continua 3-2-1, ambos
   aguardando confirmação — não mudamos defaults que a análise não resolve.

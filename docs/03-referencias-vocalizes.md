@@ -66,9 +66,10 @@ aluno não tem tempo de respirar entre uma transposição e a seguinte. O app ad
 **2 tempos de passagem com acorde** nos exercícios novos (`voltaGapBeats` +
 `voltaGapChord`); links antigos emendam (0/false) e o professor pode escolher
 1/2/3/4 tempos, desligar o acorde ou usar **dois ataques**
-(`voltaGapChordHits=2`, o “tchan, tchan” imitado pelo Bruno). A passagem é só uma
-tríade de referência na base da próxima volta; progressões/cadências mais
-elaboradas ficam para quando a necessidade aparecer.
+(`voltaGapChordHits=2`, o “tchan, tchan” imitado pelo Bruno). Com um ataque, a
+passagem sustenta a tríade da base da próxima volta; com dois, toca a base da
+volta que termina e depois a da próxima. Progressões/cadências mais elaboradas
+ficam para quando a necessidade aparecer.
 
 ## Limites
 
