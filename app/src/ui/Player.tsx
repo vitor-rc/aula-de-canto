@@ -512,6 +512,8 @@ export function VocalizePractice({
                 idleFirst={phase === 'idle'}
                 title={`Partitura de ${block.title}`}
                 followToken={phase}
+                interactive={keyboardInteractive}
+                onPreview={onPreview}
               />}
               {phase === 'count-in' && (
                 <div className="count-in-overlay" aria-hidden="true">

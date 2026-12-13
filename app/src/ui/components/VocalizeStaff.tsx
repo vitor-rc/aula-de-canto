@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { formatNoteBR } from '../../domain/lesson';
 import {
   clefForNotes, degreeForOffset, ledgerLines, staffPoint, STAFF_BOTTOM, STAFF_HEIGHT,
   STAFF_SPACE, STAFF_TOP, STAFF_WIDTH, type Clef, type StaffPoint,
@@ -19,6 +20,9 @@ interface VocalizeStaffProps {
   clef?: Clef;
   title: string;
   description: string;
+  /** Fora da execução, cada nota da volta atual toca o som ao ser clicada. */
+  interactive?: boolean;
+  onPreview?: (midi: number) => void;
 }
 
 type NoteShape = 'eighth' | 'quarter' | 'half' | 'dotted-half' | 'whole';
@@ -113,6 +117,7 @@ function NoteGlyph({
 export function VocalizeStaff({
   pattern, baseMidi, activePatternIndex = null, nextPatternIndex = null,
   noteBeats, idleFirst = false, dimmed = false, clef, title, description, compactLeading = false,
+  interactive = false, onPreview,
 }: VocalizeStaffProps) {
   const titleId = useId();
   const descId = useId();
@@ -126,8 +131,9 @@ export function VocalizeStaff({
     <svg
       className={`vocalize-staff ${dimmed ? 'is-dimmed' : ''}`}
       viewBox={`0 0 ${STAFF_WIDTH} ${STAFF_HEIGHT}`}
-      role="img"
-      aria-labelledby={`${titleId} ${descId}`}
+      role={interactive ? 'group' : 'img'}
+      aria-labelledby={interactive ? titleId : `${titleId} ${descId}`}
+      aria-describedby={interactive ? descId : undefined}
       data-clef={fixedClef}
     >
       <title id={titleId}>{title}</title>
@@ -143,6 +149,8 @@ export function VocalizeStaff({
         const midi = baseMidi + offset;
         const note = staffPoint(midi, fixedClef);
         const x = left + index * span;
+        const hitWidth = Math.max(26, Math.min(64, span > 0 ? span * 0.94 : 64));
+        const hitHeight = 76;
         const classes = [
           'staff-note',
           index === activePatternIndex ? 'is-active' : '',
@@ -171,6 +179,31 @@ export function VocalizeStaff({
             >
               {degreeForOffset(offset)}
             </text>
+            {interactive && (
+              <>
+                <rect
+                  className="staff-note-hit"
+                  x={x - hitWidth / 2}
+                  y={note.y - hitHeight / 2}
+                  width={hitWidth}
+                  height={hitHeight}
+                  rx={10}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Ouvir ${formatNoteBR(midi)}, grau ${degreeForOffset(offset)}`}
+                  onClick={() => onPreview?.(midi)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onPreview?.(midi);
+                    }
+                  }}
+                >
+                  <title>Ouvir {formatNoteBR(midi)}</title>
+                </rect>
+                <circle cx={x} cy={note.y} r={13} className="staff-note-hit-ring" />
+              </>
+            )}
           </g>
         );
       })}

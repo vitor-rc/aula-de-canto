@@ -520,6 +520,32 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
   color: var(--muted); font-size: 9.5px; font-weight: 800;
   letter-spacing: 0.09em; text-transform: uppercase; pointer-events: none;
 }
+.staff-tap-hint {
+  position: absolute; top: 5px; left: 10px; z-index: 2;
+  padding: 2px 5px; border-radius: 999px;
+  background: rgba(255, 254, 250, 0.92);
+  color: var(--muted); font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; pointer-events: none;
+}
+.staff-note-hit {
+  fill: transparent; pointer-events: all; cursor: pointer; outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: fill 110ms var(--ease);
+}
+.staff-note-hit:hover, .staff-note-hit:focus-visible { fill: transparent; }
+.staff-note-hit:focus, .staff-note-hit:focus-visible { outline: none; }
+.staff-note-hit:active { fill: rgba(239, 169, 61, 0.14); }
+.staff-note-hit-ring {
+  fill: none; stroke: var(--accent-ink); stroke-width: 2;
+  opacity: 0; pointer-events: none; transition: opacity 110ms var(--ease);
+}
+.staff-note-hit:hover + .staff-note-hit-ring,
+.staff-note-hit:focus-visible + .staff-note-hit-ring,
+.staff-note-hit:active + .staff-note-hit-ring { opacity: 0.9; }
+@media (hover: none) {
+  .staff-note-hit:hover { fill: transparent; }
+  .staff-note-hit:hover + .staff-note-hit-ring { opacity: 0; }
+}
 .vocalize-staff { display: block; width: 100%; height: auto; overflow: visible; color: var(--staff); }
 .staff-line { stroke: var(--staff); stroke-width: 1.1; opacity: 0.23; }
 .staff-ledger { stroke: var(--staff); stroke-width: 1.2; opacity: 0.42; }

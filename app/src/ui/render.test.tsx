@@ -162,6 +162,21 @@ describe('renderização do player', () => {
     expect(markup).toContain('staff-notehead outline');
   });
 
+  it('permite ouvir as notas da partitura quando a lição está parada', () => {
+    const markup = practiceMarkup(demoVocalize(), 'idle');
+    expect((markup.match(/class="staff-note-hit"/g) ?? []).length).toBe(5);
+    expect(markup).toContain('role="button"');
+    expect(markup).toContain('Ouvir Dó2, grau 1');
+    expect(markup).toContain('class="staff-note-hit-ring"');
+    expect(markup).toContain('toque nas notas');
+  });
+
+  it('não deixa a partitura clicável durante a execução', () => {
+    const markup = practiceMarkup(demoVocalize(), 'playing', { curIndex: 1 });
+    expect(markup).not.toContain('staff-note-hit');
+    expect(markup).not.toContain('toque nas notas');
+  });
+
   it('omite a linha de extensão quando a faixa cantada passa do teclado de uma oitava', () => {
     const markup = practiceMarkup(demoVocalize(4), 'idle');
     expect(visibleText(markup)).toContain('Ré2 → Ré4');
@@ -190,6 +205,7 @@ describe('renderização do player', () => {
     expect(ended).toContain('Repetir');
     expect(ended).toContain('Próximo exercício');
     expect((endedMarkup.match(/volta-seg is-done/g) ?? []).length).toBe(17);
+    expect((endedMarkup.match(/class="staff-note-hit"/g) ?? []).length).toBe(5);
     const notes = expandPattern(block);
     const lastBase = baseOfCurrentVolta(notes, block.pattern, notes.length - 1);
     expect(endedMarkup).toContain(`uma volta a partir de ${formatNoteBR(lastBase)}`);

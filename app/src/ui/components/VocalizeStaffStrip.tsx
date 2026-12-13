@@ -16,6 +16,9 @@ interface VocalizeStaffStripProps {
   title: string;
   /** Muda quando o estado da prática muda; recentraliza a volta atual. */
   followToken?: string;
+  /** Fora da execução, as notas da volta atual tocam o som ao serem clicadas. */
+  interactive?: boolean;
+  onPreview?: (midi: number) => void;
 }
 
 /** Quantas voltas renderizar de cada lado antes de virtualizar a partitura. */
@@ -23,6 +26,7 @@ const MAX_RENDERED_VOLTAS = 40;
 
 export function VocalizeStaffStrip({
   pattern, notes, noteBeats, clef, displayVolta, activePatternIndex, nextPatternIndex, idleFirst, title, followToken,
+  interactive = false, onPreview,
 }: VocalizeStaffStripProps) {
   const patternLength = Math.max(1, pattern.length);
   const totalVoltas = Math.max(1, Math.ceil(notes.length / patternLength));
@@ -58,6 +62,7 @@ export function VocalizeStaffStrip({
   return (
     <div className="staff-viewport">
       <span className="staff-base-label" key={current}>base {formatNoteBR(bases[current - 1])}</span>
+      {interactive && <span className="staff-tap-hint">toque nas notas</span>}
       <div
         className="staff-scroll" ref={scrollRef} role="group"
         aria-label={`Partitura, volta ${current} de ${totalVoltas}.${totalVoltas > 1 ? ' Deslize para ver as voltas vizinhas.' : ''}`}
@@ -81,6 +86,8 @@ export function VocalizeStaffStrip({
                 noteBeats={noteBeats}
                 idleFirst={isCurrent && idleFirst}
                 compactLeading={volta === current + 1}
+                interactive={isCurrent && interactive}
+                onPreview={isCurrent ? onPreview : undefined}
                 title={`${title} — volta ${volta}`}
                 description={`Volta ${volta} de ${totalVoltas}, padrão ${patternLabel(pattern)}, uma volta a partir de ${formatNoteBR(bases[volta - 1])}.`}
               />
