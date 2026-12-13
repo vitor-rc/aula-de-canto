@@ -494,7 +494,30 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
   background: linear-gradient(180deg, #fffefa, #fdfaf4);
   box-shadow: var(--shadow-sm);
 }
-.staff-volta { display: block; }
+.staff-viewport { position: relative; }
+.staff-scroll {
+  position: relative; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -ms-overflow-style: none; touch-action: pan-x pan-y;
+  overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+}
+.staff-scroll::-webkit-scrollbar { display: none; }
+.staff-spacer { flex: 0 0 6%; }
+.staff-volta-seg {
+  position: relative; flex: 0 0 88%; min-width: 0;
+  scroll-snap-align: center; transition: opacity 240ms var(--ease);
+}
+.staff-volta-seg.is-current::before, .staff-volta-seg.is-current::after {
+  content: ""; position: absolute; top: 6px; bottom: 10px; z-index: 1;
+  width: 1px; background: var(--line); opacity: 0.8; pointer-events: none;
+}
+.staff-volta-seg.is-current::before { left: 0; }
+.staff-volta-seg.is-current::after { right: 0; }
+.staff-volta-seg.is-neighbor .vocalize-staff { opacity: 0.34; }
+.staff-base-label {
+  position: absolute; top: 5px; right: 10px; z-index: 2;
+  color: var(--muted); font-size: 9.5px; font-weight: 800;
+  letter-spacing: 0.09em; text-transform: uppercase; pointer-events: none;
+}
 .vocalize-staff { display: block; width: 100%; height: auto; overflow: visible; color: var(--staff); }
 .staff-line { stroke: var(--staff); stroke-width: 1.1; opacity: 0.23; }
 .staff-ledger { stroke: var(--staff); stroke-width: 1.2; opacity: 0.42; }
@@ -503,9 +526,9 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
 .staff-dot { fill: var(--staff); }
 .staff-note.is-active .staff-dot { fill: var(--accent-ink); }
 .staff-note.is-next .staff-dot { fill: var(--note-idle); }
-.staff-stem, .staff-flag { fill: none; stroke: var(--staff); stroke-width: 1.45; stroke-linecap: round; transition: stroke 90ms var(--ease); }
-.staff-accidental { fill: var(--staff); font-family: var(--font-display); font-size: 14px; }
-.staff-degree { fill: var(--note-idle); font-family: var(--font-ui); font-size: 10px; font-weight: 650; transition: fill 90ms var(--ease); }
+.staff-stem, .staff-flag { fill: none; stroke: var(--staff); stroke-width: 1.6; stroke-linecap: round; transition: stroke 90ms var(--ease); }
+.staff-accidental { fill: var(--staff); font-family: var(--font-display); font-size: 14.5px; }
+.staff-degree { fill: var(--note-idle); font-family: var(--font-ui); font-size: 10.5px; font-weight: 650; transition: fill 90ms var(--ease); }
 .staff-note { transition: opacity 130ms var(--ease); }
 .staff-note.is-past { opacity: 0.34; }
 .staff-note.is-next .staff-notehead { fill: var(--surface); stroke: var(--note-idle); stroke-dasharray: 3 2; }
@@ -598,9 +621,18 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
 .piano-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .piano-eyebrow { display: block; color: var(--muted); font-size: 9.5px; font-weight: 800; letter-spacing: 0.13em; text-transform: uppercase; }
 .piano-octave { display: block; margin-top: 1px; font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 1.1; }
-.piano-hint { max-width: 52%; color: var(--muted); font-size: 10.5px; line-height: 1.25; text-align: right; }
-.piano-keyboard { position: relative; height: 132px; user-select: none; }
-.piano-white-row { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 2px; height: 118px; }
+.piano-hint { max-width: 54%; color: var(--muted); font-size: 10.5px; line-height: 1.25; text-align: right; }
+.piano-scroll {
+  position: relative; height: 132px; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -ms-overflow-style: none; user-select: none;
+  touch-action: pan-x pan-y; overscroll-behavior-x: contain;
+}
+.piano-scroll::-webkit-scrollbar { display: none; }
+.piano-scroll.is-overflowing {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
+.piano-strip { position: relative; display: grid; height: 100%; min-width: 100%; }
 .piano-key {
   position: relative; display: flex; align-items: flex-end; justify-content: center;
   padding: 0 1px 8px; border: 1px solid #e4dccb; border-radius: 0 0 7px 7px;
@@ -610,7 +642,11 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.55; cursor: not-
   transition: background 110ms var(--ease), color 110ms var(--ease),
     border-color 110ms var(--ease), box-shadow 110ms var(--ease), transform 90ms var(--ease);
 }
-.piano-white { height: 118px; min-width: 0; box-shadow: inset 0 -3px 0 var(--line); }
+.piano-white {
+  height: 100%; min-width: 0; border-left: 0;
+  box-shadow: inset 0 -3px 0 var(--line);
+}
+.piano-white:first-child { border-left: 1px solid #e4dccb; }
 button.piano-key:not(.is-outside):hover { background: #fbf8f2; }
 button.piano-key:active { transform: translateY(1px) scale(0.99); }
 .piano-key.is-active { background: var(--accent); border-color: #d99b32; color: var(--accent-ink); box-shadow: inset 0 -3px 0 #c98d2c; }
@@ -618,8 +654,8 @@ button.piano-key:active { transform: translateY(1px) scale(0.99); }
 .piano-key.is-outside { background: #f4efe6; border-color: #e9e1d3; color: #b3aa9b; box-shadow: none; cursor: default; }
 .piano-key:disabled { cursor: default; }
 .piano-black {
-  position: absolute; top: 0; z-index: 2; width: calc(((100% - 14px) / 8) * 0.58);
-  height: 72px; min-width: 0; padding: 0; transform: translateX(-50%);
+  position: absolute; top: 0; z-index: 2; height: 60%; min-width: 0; padding: 0;
+  transform: translateX(-50%);
   border: 0; border-radius: 0 0 6px 6px;
   background: linear-gradient(180deg, #232b27, #18201c);
   box-shadow: inset 0 -3px 0 #0d1512, 0 2px 3px rgba(31, 42, 38, 0.18);
@@ -706,9 +742,7 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .now-card { min-height: 70px; padding: 11px 14px; }
   .staff-card { border-radius: 18px; }
   .piano-card { padding: 10px 10px 11px; }
-  .piano-keyboard { height: 122px; }
-  .piano-white-row, .piano-white { height: 108px; }
-  .piano-black { height: 66px; }
+  .piano-scroll { height: 122px; }
   .continue-btn { min-height: 74px; }
   .continue-btn strong { font-size: 18px; }
   .paste-row { flex-wrap: wrap; }
@@ -726,10 +760,10 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .footer-side .btn { padding: 8px 8px; font-size: 13.5px; gap: 5px; }
   .footer-side .btn svg { width: 18px; height: 18px; }
   .count-in-overlay { gap: 6px; }
-  .count-in-disc { width: 88px; height: 88px; }
-  .count-in-number { font-size: 46px; }
-  .count-in-ring { inset: -4px; }
-  .piano-white { font-size: 8px; }
+  .count-in-disc { width: 84px; height: 84px; }
+  .count-in-number { font-size: 44px; }
+  .count-in-ring { inset: -3px; }
+  .piano-key { font-size: 8px; }
   .row-copy strong { font-size: 14px; }
 }
 
@@ -749,9 +783,7 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .staff-card { grid-area: staff; min-height: 220px; display: flex; align-items: center; }
   .practice-right { grid-area: piano; display: flex; flex-direction: column; min-height: 0; }
   .piano-card { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
-  .piano-keyboard { flex: 1; min-height: 132px; }
-  .piano-white-row, .piano-white { height: calc(100% - 16px); }
-  .piano-black { height: calc(60% - 9.6px); }
+  .piano-scroll { flex: 1; min-height: 132px; }
   .practice-transport { grid-area: transport; flex-direction: row; align-items: center; gap: 24px; }
   .practice-note { flex: 0 1 auto; max-width: 360px; }
   .practice-rail { flex: 1; min-width: 0; }
@@ -771,23 +803,21 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .staff-card { width: 100%; max-width: 640px; min-height: 0; margin: 0 auto; }
   .practice-right { width: 100%; max-width: 620px; margin: 0 auto; }
   .piano-card { flex: none; height: auto; }
-  .piano-keyboard { flex: none; height: 148px; }
-  .piano-white-row, .piano-white { height: 134px; }
-  .piano-black { height: 82px; }
+  .piano-scroll { flex: none; height: 148px; }
 }
 
 /* Tablet deitado: pauta e piano lado a lado, nota e progresso logo acima do rodapé. */
 @media (min-width: 900px) and (orientation: landscape) {
-  .practice-header { max-width: 1060px; }
-  .practice-footer-inner { max-width: 1060px; }
+  .practice-header { max-width: 1180px; }
+  .practice-footer-inner { max-width: 1180px; }
   .practice-main {
-    max-width: 1060px; padding-bottom: 92px;
+    max-width: 1180px; padding-bottom: 92px;
     display: flex; flex-direction: column;
   }
   .practice-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-    grid-template-rows: clamp(230px, 34vh, 280px) auto;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.65fr);
+    grid-template-rows: clamp(280px, 38vh, 360px) auto;
     grid-template-areas:
       "staff piano"
       "transport transport";
@@ -800,9 +830,7 @@ button.piano-black:active { transform: translate(-50%, 1px); }
     flex: 1; display: flex; flex-direction: column; min-height: 0;
     max-width: 720px; width: 100%; margin: 0 auto;
   }
-  .piano-keyboard { flex: 1; min-height: 132px; }
-  .piano-white-row, .piano-white { height: calc(100% - 16px); }
-  .piano-black { height: calc(60% - 9.6px); }
+  .piano-scroll { flex: 1; min-height: 132px; }
   .practice-transport { grid-area: transport; flex-direction: row; align-items: center; gap: 24px; }
   .practice-note { flex: 0 1 auto; max-width: 360px; }
   .practice-rail { flex: 0 1 560px; max-width: 560px; min-width: 0; }
@@ -830,14 +858,14 @@ button.piano-black:active { transform: translate(-50%, 1px); }
     align-content: start;
   }
   .staff-card { grid-area: staff; height: 100%; min-height: 0; }
-  .staff-volta { display: flex; align-items: center; justify-content: center; height: 100%; }
-  .staff-volta .vocalize-staff { width: 100%; height: 100%; }
+  .staff-viewport { height: 100%; }
+  .staff-scroll { height: 100%; }
+  .staff-volta-seg { display: flex; align-items: center; height: 100%; }
+  .staff-volta-seg .vocalize-staff { width: 100%; height: 100%; }
   .practice-right { grid-area: piano; min-height: 0; }
   .piano-card { flex: 1; height: 100%; min-height: 0; }
   .piano-head { margin-bottom: 4px; }
-  .piano-keyboard { flex: 1; min-height: 0; }
-  .piano-white-row, .piano-white { height: calc(100% - 14px); }
-  .piano-black { height: calc(58% - 8px); }
+  .piano-scroll { flex: 1; min-height: 0; }
   .practice-transport { grid-area: transport; flex-direction: row; align-items: center; gap: 16px; }
   .practice-note { flex: 0 1 auto; max-width: 300px; }
   .practice-rail { flex: 1; max-width: 420px; }
@@ -862,7 +890,6 @@ button.piano-black:active { transform: translate(-50%, 1px); }
 @media (prefers-reduced-motion: no-preference) {
   .screen-swap { animation: screen-fade 200ms var(--ease) both; }
   .screen-swap.is-back { animation-duration: 160ms; }
-  .staff-volta { animation: volta-in 240ms var(--ease) both; }
   .staff-note-halo { animation: halo-in 220ms var(--ease) both; }
   .staff-idle-ring { animation: idle-ring 2.4s ease-out infinite; }
   .count-in-number { animation: count-pop 170ms var(--ease); }
@@ -870,6 +897,7 @@ button.piano-black:active { transform: translate(-50%, 1px); }
   .count-in-ring { animation: count-ring 1.4s ease-out infinite; }
   .now-name { animation: note-in 190ms var(--ease); }
   .now-card.is-breath .now-name, .now-card.is-done { animation: card-in 200ms var(--ease); }
+  .staff-base-label { animation: note-in 190ms var(--ease); }
   .row-number.is-done svg { animation: check-pop 260ms var(--ease); }
   .continue-icon svg { transition: transform 160ms var(--ease); }
   .continue-btn:hover .continue-icon svg { transform: translateX(2px); }
@@ -885,10 +913,6 @@ button.piano-black:active { transform: translate(-50%, 1px); }
 @keyframes screen-fade {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-@keyframes volta-in {
-  from { opacity: 0.35; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes note-in {
   from { opacity: 0; }

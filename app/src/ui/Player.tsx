@@ -20,8 +20,8 @@ import {
   PlayIcon, RepeatIcon, StopIcon, VolumeIcon,
 } from './components/icons';
 import { PianoKeyboard } from './components/PianoKeyboard';
-import { VocalizeStaff } from './components/VocalizeStaff';
-import { baseOfCurrentVolta, clefForNotes, degreeForOffset, voltaInfo } from './musicVisual';
+import { VocalizeStaffStrip } from './components/VocalizeStaffStrip';
+import { clefForNotes, degreeForOffset, voltaInfo } from './musicVisual';
 
 type Phase = 'idle' | 'count-in' | 'playing' | 'ended' | 'interrupted';
 
@@ -341,7 +341,11 @@ function VoltaRail({
         </div>
       )}
       <p className="practice-rail-caption">
-        <span>volta {voltaIndex} de {totalVoltas}</span>
+        <span>
+          {inGap
+            ? `a seguir · volta ${Math.min(totalVoltas, voltaIndex + 1)} de ${totalVoltas}`
+            : `volta ${voltaIndex} de ${totalVoltas}`}
+        </span>
         <span>
           {phase === 'ended'
             ? 'concluído'
@@ -406,13 +410,19 @@ export function VocalizePractice({
     ? activeIndex + 1
     : inGap && curIndex + 1 < notes.length ? curIndex + 1 : null;
   const nextMidi = nextIndex !== null ? notes[nextIndex] : null;
-  const staffNext = nextIndex !== null && nextIndex % pattern.length !== 0 ? nextIndex % pattern.length : null;
-  // Na passagem, a pauta já mostra a próxima volta (base e primeira nota).
-  // No fim, mantém a última volta cantada em vez de voltar à primeira.
-  const staffIndex = phase === 'ended'
-    ? Math.max(notes.length - 1, 0)
-    : activeIndex ?? (inGap ? nextIndex : null) ?? curIndex ?? 0;
-  const staffBase = baseOfCurrentVolta(notes, pattern, staffIndex);
+  const patternLength = Math.max(1, pattern.length);
+  const totalVoltas = Math.max(1, Math.ceil(notes.length / patternLength));
+  const staffNext = nextIndex !== null && nextIndex % patternLength !== 0 ? nextIndex % patternLength : null;
+  // Na passagem, a pauta já mostra a próxima volta; no fim, mantém a última.
+  const displayVolta = phase === 'ended'
+    ? totalVoltas
+    : inGap
+      ? Math.min(totalVoltas, Math.floor((curIndex + 1) / patternLength) + 1)
+      : phase === 'interrupted'
+        ? Math.min(totalVoltas, Math.floor(Math.max(curIndex, 0) / patternLength) + 1)
+        : activeIndex !== null
+          ? Math.min(totalVoltas, Math.floor(activeIndex / patternLength) + 1)
+          : 1;
   const keyboardAnchor = phase === 'playing' && activeIndex !== null
     ? notes[activeIndex]
     : inGap ? nextMidi ?? notes[curIndex] ?? notes[0]
@@ -491,19 +501,18 @@ export function VocalizePractice({
 
           <div className="practice-grid">
             <section className={`staff-card ${phase === 'count-in' ? 'is-counting' : ''}`}>
-              <div className="staff-volta" key={staffBase}>
-                <VocalizeStaff
-                  pattern={pattern}
-                  baseMidi={staffBase}
-                  clef={clef}
-                  activePatternIndex={phase === 'playing' && !inGap && activeIndex !== null ? info.patternIndex : null}
-                  nextPatternIndex={inGap ? 0 : staffNext}
-                  noteBeats={noteBeats}
-                  idleFirst={phase === 'idle'}
-                  title={`Partitura de ${block.title}`}
-                  description={`Padrão ${patternLabel(pattern)}, uma volta a partir de ${formatNoteBR(staffBase)}.`}
-                />
-              </div>
+              {notes.length > 0 && <VocalizeStaffStrip
+                pattern={pattern}
+                notes={notes}
+                noteBeats={noteBeats}
+                clef={clef}
+                displayVolta={displayVolta}
+                activePatternIndex={phase === 'playing' && !inGap && activeIndex !== null ? info.patternIndex : null}
+                nextPatternIndex={inGap ? 0 : staffNext}
+                idleFirst={phase === 'idle'}
+                title={`Partitura de ${block.title}`}
+                followToken={phase}
+              />}
               {phase === 'count-in' && (
                 <div className="count-in-overlay" aria-hidden="true">
                   <span className="count-in-kicker">Prepare-se</span>
@@ -575,6 +584,7 @@ export function VocalizePractice({
                 highMidi={highMidi}
                 interactive={keyboardInteractive}
                 hint={keyboardHint}
+                followToken={phase}
                 onPreview={onPreview}
               />
             </div>

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   clefForNotes, degreeForOffset, ledgerLines, staffPoint, STAFF_BOTTOM, STAFF_HEIGHT,
   STAFF_SPACE, STAFF_TOP, STAFF_WIDTH, type Clef, type StaffPoint,
@@ -12,6 +13,8 @@ interface VocalizeStaffProps {
   noteBeats: number[];
   idleFirst?: boolean;
   dimmed?: boolean;
+  /** Volta vizinha à direita: oculta a clave e encosta as notas na borda. */
+  compactLeading?: boolean;
   /** Clave fixa do exercício (calculada sobre todas as notas, não só esta volta). */
   clef?: Clef;
   title: string;
@@ -73,8 +76,8 @@ function NoteGlyph({
   clef: Clef;
 }) {
   const stemUp = note.y >= (STAFF_TOP + STAFF_BOTTOM) / 2;
-  const stemX = x + (stemUp ? 5.5 : -5.5);
-  const stemY = note.y + (stemUp ? -32 : 32);
+  const stemX = x + (stemUp ? 5.8 : -5.8);
+  const stemY = note.y + (stemUp ? -34 : 34);
   const isHalf = shape === 'half' || shape === 'dotted-half' || shape === 'whole';
   const hasStem = shape !== 'whole';
   const isDotted = shape === 'dotted-half';
@@ -91,7 +94,7 @@ function NoteGlyph({
         </text>
       )}
       <ellipse
-        cx={x} cy={note.y} rx={6.1} ry={4.35}
+        cx={x} cy={note.y} rx={6.7} ry={4.75}
         transform={`rotate(-18 ${x} ${note.y})`}
         className={isHalf ? 'staff-notehead outline' : 'staff-notehead'}
       />
@@ -109,11 +112,13 @@ function NoteGlyph({
 
 export function VocalizeStaff({
   pattern, baseMidi, activePatternIndex = null, nextPatternIndex = null,
-  noteBeats, idleFirst = false, dimmed = false, clef, title, description,
+  noteBeats, idleFirst = false, dimmed = false, clef, title, description, compactLeading = false,
 }: VocalizeStaffProps) {
+  const titleId = useId();
+  const descId = useId();
   const fixedClef = clef ?? clefForNotes(pattern.map((offset) => baseMidi + offset));
   const count = pattern.length;
-  const left = 88;
+  const left = compactLeading ? 24 : 88;
   const right = STAFF_WIDTH - 24;
   const span = count > 1 ? (right - left) / (count - 1) : 0;
 
@@ -122,17 +127,17 @@ export function VocalizeStaff({
       className={`vocalize-staff ${dimmed ? 'is-dimmed' : ''}`}
       viewBox={`0 0 ${STAFF_WIDTH} ${STAFF_HEIGHT}`}
       role="img"
-      aria-labelledby="staff-title staff-desc"
+      aria-labelledby={`${titleId} ${descId}`}
       data-clef={fixedClef}
     >
-      <title id="staff-title">{title}</title>
-      <desc id="staff-desc">{description}</desc>
+      <title id={titleId}>{title}</title>
+      <desc id={descId}>{description}</desc>
 
       {[0, 1, 2, 3, 4].map((index) => {
         const y = STAFF_TOP + index * STAFF_SPACE;
         return <line key={y} x1={20} x2={STAFF_WIDTH - 16} y1={y} y2={y} className="staff-line" />;
       })}
-      <Clef clef={fixedClef} />
+      {!compactLeading && <Clef clef={fixedClef} />}
 
       {pattern.map((offset, index) => {
         const midi = baseMidi + offset;

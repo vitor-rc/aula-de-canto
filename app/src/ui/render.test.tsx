@@ -177,6 +177,9 @@ describe('renderização do player', () => {
     expect(text).toContain('Próxima: Dó#2');
     expect(text).not.toContain('nota 5 de 85');
     expect(markup).toContain('piano-black is-next');
+    expect(markup).toContain('data-volta="2"');
+    expect(markup).toContain('staff-volta-seg is-neighbor');
+    expect(markup).toContain('staff-base-label');
   });
 
   it('mostra Muito bem no fim e o banner de interrupção', () => {
@@ -193,6 +196,17 @@ describe('renderização do player', () => {
     const interrupted = visibleText(practiceMarkup(block, 'interrupted'));
     expect(interrupted).toContain('Pausado porque você saiu do app');
     expect(interrupted).toContain('Recomeçar');
+  });
+
+  it('mostra a faixa completa do piano com a extensão do exercício', () => {
+    const markup = renderToStaticMarkup(
+      <PianoKeyboard
+        anchorMidi={50} activeMidi={50} nextMidi={52}
+        lowMidi={50} highMidi={62} interactive
+      />,
+    );
+    expect(markup).toContain('Ré2 a Ré3');
+    expect(markup).toContain('data-midi="62"');
   });
 
   it('expõe a nota atual do piano para leitores de tela quando não interativo', () => {

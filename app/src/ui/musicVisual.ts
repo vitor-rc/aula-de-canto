@@ -82,18 +82,34 @@ export function clefForNotes(notes: number[]): Clef {
   return treble <= bass ? 'treble' : 'bass';
 }
 
-/** Janela de uma oitava C..C, seguindo a oitava da nota de referência. */
-export function keyboardWindow(anchorMidi: number): {
+export interface KeyboardStrip {
+  /** C inicial da faixa (inclusive). */
   startMidi: number;
+  /** C final da faixa (inclusive). */
   endMidi: number;
-  octave: number;
-} {
-  const startMidi = Math.floor(Math.round(anchorMidi) / 12) * 12;
-  return {
-    startMidi,
-    endMidi: startMidi + 12,
-    octave: Math.floor(startMidi / 12) - 2,
-  };
+  whites: number[];
+  blacks: number[];
+}
+
+const WHITE_PITCH_CLASSES = new Set([0, 2, 4, 5, 7, 9, 11]);
+
+/**
+ * Faixa de teclado que contém toda a extensão do exercício, alinhada em oitavas
+ * C..C. O player mostra um viewport deslizante dessa faixa; no desktop/mobile o
+ * aluno pode rolar horizontalmente e a reprodução acompanha a nota atual.
+ */
+export function keyboardStrip(lowMidi: number, highMidi: number): KeyboardStrip {
+  const lowOctave = Math.floor(Math.round(lowMidi) / 12) * 12;
+  const highOctave = Math.ceil(Math.round(highMidi) / 12) * 12;
+  const startMidi = Math.min(lowOctave, highOctave);
+  const endMidi = Math.max(lowOctave, highOctave);
+  const whites: number[] = [];
+  const blacks: number[] = [];
+  for (let midi = startMidi; midi <= endMidi; midi++) {
+    const pitchClass = ((midi % 12) + 12) % 12;
+    (WHITE_PITCH_CLASSES.has(pitchClass) ? whites : blacks).push(midi);
+  }
+  return { startMidi, endMidi, whites, blacks };
 }
 
 export function degreeForOffset(offset: number): string {
@@ -127,9 +143,6 @@ export function baseOfCurrentVolta(notes: number[], pattern: number[], noteIndex
   return voltaInfo(notes, pattern, noteIndex).baseMidi;
 }
 
-export function keyboardOctaveLabel(startMidi: number): string {
-  return `Oitava ${Math.floor(startMidi / 12) - 2}`;
-}
 
 export function exerciseMeta(
   lowMidi: number,

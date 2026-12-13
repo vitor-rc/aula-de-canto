@@ -1,8 +1,6 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { formatNoteBR } from '../../domain/lesson';
-import {
-  BLACK_KEY_OFFSETS, WHITE_KEY_OFFSETS, keyboardOctaveLabel, keyboardWindow,
-} from '../musicVisual';
+import { keyboardStrip } from '../musicVisual';
 
 interface PianoKeyboardProps {
   anchorMidi?: number;
@@ -12,18 +10,34 @@ interface PianoKeyboardProps {
   highMidi: number;
   interactive: boolean;
   hint?: string;
+  /** Muda quando o estado da prática muda; força o auto-follow no início da contagem. */
+  followToken?: string;
   onPreview?: (midi: number) => void;
 }
 
-const BLACK_KEY_AFTER_WHITE: Record<number, number> = { 1: 0, 3: 1, 6: 3, 8: 4, 10: 5 };
-// Ordem visual de uma oitava: brancas e pretas intercaladas.
-const KEY_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const KEY_MIN_WIDTH = 34;
 
 export function PianoKeyboard({
-  anchorMidi, activeMidi = null, nextMidi = null, lowMidi, highMidi, interactive, hint, onPreview,
+  anchorMidi, activeMidi = null, nextMidi = null, lowMidi, highMidi, interactive, hint, followToken, onPreview,
 }: PianoKeyboardProps) {
-  const window = keyboardWindow(anchorMidi ?? activeMidi ?? nextMidi ?? lowMidi);
+  const strip = keyboardStrip(lowMidi, highMidi);
+  const allMidis = [...strip.whites, ...strip.blacks].sort((a, b) => a - b);
   const inRange = (midi: number) => midi >= lowMidi && midi <= highMidi;
+  const available = allMidis.filter(inRange);
+  const [focusMidi, setFocusMidi] = useState(anchorMidi ?? lowMidi);
+  const [canPan, setCanPan] = useState(false);
+  const focusable = available.includes(focusMidi) ? focusMidi : available[0] ?? allMidis[0] ?? lowMidi;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(false);
+  const rangeLabel = `${formatNoteBR(lowMidi)} a ${formatNoteBR(highMidi)}`;
+  const baseLabel = hint ?? (interactive ? 'Toque para ouvir' : 'Acompanhe a nota');
+  const label = interactive && canPan && baseLabel === 'Toque para ouvir'
+    ? 'Toque para ouvir · deslize'
+    : baseLabel;
+  const pianoAriaLabel = activeMidi !== null
+    ? `Piano, ${rangeLabel}. Nota atual ${formatNoteBR(activeMidi)}${nextMidi !== null ? `, próxima ${formatNoteBR(nextMidi)}` : ''}.`
+    : `Piano, ${rangeLabel}. ${label}`;
+
   const keyClass = (midi: number, base: string) => [
     base,
     activeMidi === midi ? 'is-active' : '',
@@ -31,22 +45,61 @@ export function PianoKeyboard({
     inRange(midi) ? '' : 'is-outside',
   ].filter(Boolean).join(' ');
 
-  const whiteMidis = WHITE_KEY_OFFSETS.map((offset) => window.startMidi + offset);
-  const available = KEY_ORDER
-    .map((offset) => window.startMidi + offset)
-    .filter(inRange);
-  const [focusMidi, setFocusMidi] = useState(window.startMidi);
-  const keyboardRef = useRef<HTMLDivElement>(null);
-  const focusable = available.includes(focusMidi) ? focusMidi : available[0] ?? window.startMidi;
-  const label = hint ?? (interactive ? 'Toque para ouvir' : 'Acompanhe a nota');
-  const pianoAriaLabel = activeMidi !== null
-    ? `Piano, ${keyboardOctaveLabel(window.startMidi)}. Nota atual ${formatNoteBR(activeMidi)}${nextMidi !== null ? `, próxima ${formatNoteBR(nextMidi)}` : ''}.`
-    : `Piano, ${keyboardOctaveLabel(window.startMidi)}. ${label}`;
+  const stripStyle: CSSProperties = {
+    gridTemplateColumns: `repeat(${Math.max(1, strip.whites.length)}, minmax(${KEY_MIN_WIDTH}px, 1fr))`,
+    width: `max(100%, ${Math.max(1, strip.whites.length) * KEY_MIN_WIDTH}px)`,
+  };
+
+  const blackStyle = (midi: number): CSSProperties => {
+    const whitesBefore = strip.whites.filter((white) => white < midi).length;
+    const whiteCount = Math.max(1, strip.whites.length);
+    return {
+      left: `${(whitesBefore / whiteCount) * 100}%`,
+      width: `${(0.58 / whiteCount) * 100}%`,
+    };
+  };
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const update = () => setCanPan(scroller.scrollWidth - scroller.clientWidth > 2);
+    update();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null;
+    observer?.observe(scroller);
+    window.addEventListener('resize', update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', update);
+    };
+  }, [lowMidi, highMidi]);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const targetMidi = anchorMidi ?? activeMidi;
+    if (targetMidi === null || targetMidi === undefined) return;
+    const key = scroller.querySelector<HTMLElement>(`[data-midi="${targetMidi}"]`);
+    if (!key) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const keyRect = key.getBoundingClientRect();
+    const margin = Math.min(64, scrollerRect.width * 0.14);
+    const left = keyRect.left - scrollerRect.left;
+    const right = left + keyRect.width;
+    const needsScroll = !mountedRef.current || left < margin || right > scrollerRect.width - margin;
+    if (!needsScroll) return;
+    const target = scroller.scrollLeft + left + keyRect.width / 2 - scrollerRect.width / 2;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    scroller.scrollTo({
+      left: Math.max(0, target),
+      behavior: !mountedRef.current || reduceMotion ? 'auto' : 'smooth',
+    });
+    mountedRef.current = true;
+  }, [anchorMidi, activeMidi, followToken]);
 
   const moveFocus = (target: number) => {
     setFocusMidi(target);
     requestAnimationFrame(() => {
-      keyboardRef.current
+      scrollRef.current
         ?.querySelector<HTMLButtonElement>(`[data-midi="${target}"]`)
         ?.focus();
     });
@@ -54,14 +107,13 @@ export function PianoKeyboard({
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!interactive) return;
-    const enabled = available;
-    if (enabled.length === 0) return;
-    const index = Math.max(0, enabled.indexOf(focusable));
+    if (available.length === 0) return;
+    const index = Math.max(0, available.indexOf(focusable));
     let next: number | null = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = enabled[Math.min(index + 1, enabled.length - 1)];
-    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = enabled[Math.max(index - 1, 0)];
-    else if (event.key === 'Home') next = enabled[0];
-    else if (event.key === 'End') next = enabled[enabled.length - 1];
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = available[Math.min(index + 1, available.length - 1)];
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = available[Math.max(index - 1, 0)];
+    else if (event.key === 'Home') next = available[0];
+    else if (event.key === 'End') next = available[available.length - 1];
     if (next === null || next === focusable) return;
     event.preventDefault();
     moveFocus(next);
@@ -76,18 +128,18 @@ export function PianoKeyboard({
       <div className="piano-head">
         <div>
           <span className="piano-eyebrow">Piano</span>
-          <strong className="piano-octave">{keyboardOctaveLabel(window.startMidi)}</strong>
+          <strong className="piano-octave">{rangeLabel}</strong>
         </div>
         <span className="piano-hint">{label}</span>
       </div>
 
       <div
-        className="piano-keyboard" ref={keyboardRef} role="group"
-        aria-label="Teclado de uma oitava — use as setas para navegar"
+        className={`piano-scroll ${canPan ? 'is-overflowing' : ''}`} ref={scrollRef} role="group"
+        aria-label={`Teclado de ${rangeLabel}.${canPan ? ' Deslize para navegar;' : ''} use as setas para mover o foco.`}
         onKeyDown={onKeyDown}
       >
-        <div className="piano-white-row">
-          {whiteMidis.map((midi) => (
+        <div className="piano-strip" style={stripStyle}>
+          {strip.whites.map((midi) => (
             interactive ? (
               <button
                 key={midi}
@@ -103,39 +155,37 @@ export function PianoKeyboard({
                 <span>{formatNoteBR(midi)}</span>
               </button>
             ) : (
-              <span key={midi} className={keyClass(midi, 'piano-key piano-white')} aria-hidden="true">
+              <span key={midi} className={keyClass(midi, 'piano-key piano-white')} data-midi={midi} aria-hidden="true">
                 <span>{formatNoteBR(midi)}</span>
               </span>
             )
           ))}
-        </div>
 
-        {BLACK_KEY_OFFSETS.map((offset) => {
-          const midi = window.startMidi + offset;
-          const afterWhite = BLACK_KEY_AFTER_WHITE[offset] ?? 0;
-          const left = `${((afterWhite + 1) / 8) * 100}%`;
-          return interactive ? (
-            <button
-              key={midi}
-              type="button"
-              className={keyClass(midi, 'piano-key piano-black')}
-              data-midi={midi}
-              style={{ left }}
-              tabIndex={midi === focusable ? 0 : -1}
-              aria-label={`Ouvir ${formatNoteBR(midi)}`}
-              disabled={!inRange(midi)}
-              onFocus={() => setFocusMidi(midi)}
-              onClick={() => onPreview?.(midi)}
-            />
-          ) : (
-            <span
-              key={midi}
-              className={keyClass(midi, 'piano-key piano-black')}
-              style={{ left }}
-              aria-hidden="true"
-            />
-          );
-        })}
+          {strip.blacks.map((midi) => (
+            interactive ? (
+              <button
+                key={midi}
+                type="button"
+                className={keyClass(midi, 'piano-key piano-black')}
+                data-midi={midi}
+                style={blackStyle(midi)}
+                tabIndex={midi === focusable ? 0 : -1}
+                aria-label={`Ouvir ${formatNoteBR(midi)}`}
+                disabled={!inRange(midi)}
+                onFocus={() => setFocusMidi(midi)}
+                onClick={() => onPreview?.(midi)}
+              />
+            ) : (
+              <span
+                key={midi}
+                className={keyClass(midi, 'piano-key piano-black')}
+                data-midi={midi}
+                style={blackStyle(midi)}
+                aria-hidden="true"
+              />
+            )
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  baseOfCurrentVolta, clefForNotes, degreeForOffset, exerciseMeta, keyboardOctaveLabel, keyboardWindow,
+  baseOfCurrentVolta, clefForNotes, degreeForOffset, exerciseMeta, keyboardStrip,
   ledgerLines, STAFF_BOTTOM, STAFF_TOP, staffPoint, voltaInfo,
 } from './musicVisual';
 
@@ -48,11 +48,21 @@ describe('musicVisual — pauta', () => {
 });
 
 describe('musicVisual — teclado e volta', () => {
-  it('escolhe uma janela C..C de uma oitava seguindo a nota', () => {
-    expect(keyboardWindow(60)).toEqual({ startMidi: 60, endMidi: 72, octave: 3 });
-    expect(keyboardWindow(59)).toEqual({ startMidi: 48, endMidi: 60, octave: 2 });
-    expect(keyboardWindow(72)).toEqual({ startMidi: 72, endMidi: 84, octave: 4 });
-    expect(keyboardOctaveLabel(48)).toBe('Oitava 2');
+  it('monta a faixa C..C que contém a extensão do exercício', () => {
+    expect(keyboardStrip(48, 60)).toEqual({
+      startMidi: 48,
+      endMidi: 60,
+      whites: [48, 50, 52, 53, 55, 57, 59, 60],
+      blacks: [49, 51, 54, 56, 58],
+    });
+    const wide = keyboardStrip(50, 62);
+    expect(wide.startMidi).toBe(48);
+    expect(wide.endMidi).toBe(72);
+    expect(wide.whites[0]).toBe(48);
+    expect(wide.whites.at(-1)).toBe(72);
+    expect(wide.whites).toHaveLength(15);
+    expect(wide.blacks).toContain(49);
+    expect(wide.blacks).toContain(70);
   });
 
   it('calcula grau, volta, base e total de voltas', () => {
