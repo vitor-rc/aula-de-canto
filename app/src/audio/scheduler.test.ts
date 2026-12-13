@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VocalizePlayer } from './scheduler';
-import { buildPlaybackPlan } from './vocalize';
+import { buildPlaybackPlan, midiToFreq } from './vocalize';
 
 type PendingResume = { resolve: () => void; reject: (error: Error) => void };
 type ParamEvent = { value: number; at: number; ramp: boolean };
@@ -724,6 +724,17 @@ describe('VocalizePlayer', () => {
     const starts = [...new Set(ctx().oscillators.map((osc) => osc.starts[0]))].sort((a, b) => a - b);
     expect(starts).toEqual([0.06, 1.06, 2.06, 3.06, 4.06, 5.06]);
     expect(ctx().oscillators).toHaveLength(24); // 4 notas + 8 notas de acorde, fundamental + harmônico
+
+    const frequenciesAt = (at: number) => ctx().oscillators
+      .filter((osc) => osc.starts[0] === at)
+      .map((osc) => osc.frequency.value);
+    const hasMidi = (freqs: number[], midi: number) => freqs.some((freq) => Math.abs(freq - midiToFreq(midi)) < 1e-9);
+    const first = frequenciesAt(2.06);
+    const second = frequenciesAt(3.06);
+    expect(hasMidi(first, 60)).toBe(true); // base da volta anterior
+    expect(hasMidi(first, 61)).toBe(false);
+    expect(hasMidi(second, 61)).toBe(true); // base da próxima volta
+    expect(hasMidi(second, 60)).toBe(false);
   });
 
   it('ordena count-in, notas, passagem e fim na mesma execução', () => {
@@ -781,7 +792,7 @@ describe('VocalizePlayer', () => {
       gapBeats: 2,
       gapChord: true,
     });
-    const needed = plan.events.flatMap((event) => (event.kind === 'note' ? [event.midi] : event.chord));
+    const needed = plan.events.flatMap((event) => (event.kind === 'note' ? [event.midi] : event.chords.flat()));
     await player.preloadPiano(needed);
     player.playPlan(plan, 60, {});
     expect(player.lastEngine).toBe('piano');

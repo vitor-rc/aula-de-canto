@@ -122,10 +122,12 @@ export interface PlaybackNoteEvent {
 export interface PlaybackGapEvent {
   kind: 'gap';
   beats: number;
-  /** Acorde de respiração (MIDI); vazio = pausa em silêncio. */
-  chord: number[];
-  /** 0 = sem acorde; 1 = acorde sustentado; 2 = dois ataques ("tchan, tchan"). */
-  chordHits: number;
+  /**
+   * Acordes de cada ataque (MIDI); vazio = pausa em silêncio.
+   * Um ataque sustenta a base da próxima volta; dois fazem a transição
+   * base da volta que termina → base da próxima volta.
+   */
+  chords: number[][];
   afterNoteIndex: number;
   nextNoteIndex: number;
 }
@@ -146,13 +148,13 @@ export interface PlaybackPlanOptions {
   noteBeats?: number[];
   /** Silêncio entre voltas, em tempos. */
   gapBeats?: number;
-  /** Toca uma tríade na base da próxima volta durante a passagem. */
+  /** Toca tríades de referência na passagem: uma na próxima base; duas na anterior e na próxima. */
   gapChord?: boolean;
-  /** 1 = acorde sustentado (default/legado); 2 = dois ataques. */
+  /** 1 = acorde sustentado (default/legado); 2 = dois ataques (anterior → próxima). */
   gapChordHits?: number;
 }
 
-/** Tríade maior (com oitava) sobre a base da próxima volta: referência e respiração. */
+/** Tríade maior (com oitava) sobre uma base: referência e respiração. */
 export function breathChordMidis(baseMidi: number): number[] {
   return [0, 4, 7, 12]
     .map((interval) => baseMidi + interval)
@@ -195,12 +197,18 @@ export function buildPlaybackPlan(opts: PlaybackPlanOptions): PlaybackPlan {
     const endOfVolta = patternIndex === pattern.length - 1;
     const hasNextVolta = index < notes.length - 1;
     if (endOfVolta && hasNextVolta && gapBeats > 0) {
+      const voltaStart = index - pattern.length + 1;
+      const previousBase = notes[voltaStart] - pattern[0];
       const nextBase = notes[index + 1] - pattern[0];
+      const chords = gapChord
+        ? gapChordHits === 2
+          ? [breathChordMidis(previousBase), breathChordMidis(nextBase)]
+          : [breathChordMidis(nextBase)]
+        : [];
       events.push({
         kind: 'gap',
         beats: gapBeats,
-        chord: gapChord ? breathChordMidis(nextBase) : [],
-        chordHits: gapChordHits,
+        chords,
         afterNoteIndex: index,
         nextNoteIndex: index + 1,
       });

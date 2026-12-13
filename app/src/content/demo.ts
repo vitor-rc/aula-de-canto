@@ -32,7 +32,7 @@ export const DEMO_LESSON: Lesson = {
       beatsPerNote: 1,
       voltaGapBeats: DEFAULT_VOLTA_GAP_BEATS,
       voltaGapChord: true,
-      voltaGapChordHits: 2, // "tchan, tchan" cantarolado pelo Bruno
+      voltaGapChordHits: 2, // dois ataques: base anterior → base da próxima volta
       countInBeats: DEFAULT_COUNT_IN_BEATS,
       direction: 'asc-desc',
     },

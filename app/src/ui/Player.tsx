@@ -656,7 +656,7 @@ export function Player({ payload }: { payload: string }) {
     const roots = new Set<number>();
     for (const info of planById.values()) {
       for (const event of info.plan?.events ?? []) {
-        const midis = event.kind === 'note' ? [event.midi] : event.chord;
+        const midis = event.kind === 'note' ? [event.midi] : event.chords.flat();
         for (const midi of midis) roots.add(nearestRoot(midi));
       }
     }

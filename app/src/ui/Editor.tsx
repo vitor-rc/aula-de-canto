@@ -86,7 +86,7 @@ export function Editor() {
       try {
         const plan = expandBlockPlan(block);
         for (const event of plan.events) {
-          const midis = event.kind === 'note' ? [event.midi] : event.chord;
+          const midis = event.kind === 'note' ? [event.midi] : event.chords.flat();
           for (const midi of midis) roots.add(nearestRoot(midi));
         }
       } catch { /* bloco em edição: preview cai no synth */ }
@@ -698,7 +698,7 @@ export function VocalizeEditor({
             <option value="two">Dois ataques (tchan, tchan)</option>
           </select>
           <small className="muted">
-            Um ataque sustenta a base da próxima volta; dois imitam o “tchan, tchan” cantarolado pelo Bruno.
+            Um ataque sustenta a base da próxima volta; dois fazem a transição da base anterior para a próxima (o “tchan, tchan” cantarolado pelo Bruno).
           </small>
         </label>
       </div>

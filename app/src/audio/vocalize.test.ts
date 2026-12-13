@@ -102,8 +102,7 @@ describe('buildPlaybackPlan', () => {
     const gap = plan.events[2];
     if (gap.kind !== 'gap') throw new Error('esperava passagem');
     expect(gap.beats).toBe(2);
-    expect(gap.chord).toEqual([49, 53, 56, 61]);
-    expect(gap.chordHits).toBe(1);
+    expect(gap.chords).toEqual([[49, 53, 56, 61]]);
     expect(gap.afterNoteIndex).toBe(1);
     expect(plan.totalBeats).toBe(6);
   });
@@ -114,7 +113,7 @@ describe('buildPlaybackPlan', () => {
     expect(breathChordMidis(127)).toEqual([127]);
   });
 
-  it('marca dois ataques de acorde quando pedido', () => {
+  it('faz a transição anterior → próxima com dois ataques de acorde', () => {
     const plan = buildPlaybackPlan({
       notes: [48, 50, 49, 51],
       pattern: [0, 2],
@@ -125,8 +124,10 @@ describe('buildPlaybackPlan', () => {
     });
     const gap = plan.events[2];
     if (gap.kind !== 'gap') throw new Error('esperava passagem');
-    expect(gap.chordHits).toBe(2);
-    expect(gap.chord).toEqual([49, 53, 56, 61]);
+    expect(gap.chords).toEqual([
+      [48, 52, 55, 60],
+      [49, 53, 56, 61],
+    ]);
     expect(plan.totalBeats).toBe(6);
   });
 
@@ -140,8 +141,7 @@ describe('buildPlaybackPlan', () => {
     });
     const gap = plan.events[1];
     if (gap.kind !== 'gap') throw new Error('esperava passagem');
-    expect(gap.chord).toEqual([]);
-    expect(gap.chordHits).toBe(0);
+    expect(gap.chords).toEqual([]);
     expect(plan.events.at(-1)?.kind).toBe('note');
     expect(plan.totalBeats).toBe(3);
 
@@ -172,7 +172,7 @@ describe('buildPlaybackPlan', () => {
       .toEqual([1, 2, 1, 1, 2, 1, 1, 2, 1]);
     const gaps = plan.events.filter((event) => event.kind === 'gap');
     expect(gaps).toHaveLength(2);
-    expect(gaps.every((event) => event.kind === 'gap' && event.chordHits === 1)).toBe(true);
+    expect(gaps.every((event) => event.kind === 'gap' && event.chords.length === 1)).toBe(true);
     expect(plan.totalBeats).toBe(16);
   });
 
