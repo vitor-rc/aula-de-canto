@@ -29,7 +29,8 @@ O foco é continuidade: a abertura da prática e a troca de exercício têm uma
 transição curta; o cartão de nota, a partitura e a faixa de voltas acompanham a
 nota/volta atual; a partitura desliza para centrar a volta e o piano acompanha a
 nota com scroll suave. A nota ativa tem ataque, sustentação e saída com anel de
-progresso na duração real; um cometa liga visualmente a nota atual à próxima, que
+progresso na duração real; no fim, o anel se desenrola numa linha translúcida
+até a próxima nota e se recolhe no novo anel. A próxima nota
 não recebe mais figura pontilhada. No fim, o exercício é marcado como feito automaticamente
 e o rodapé passa a oferecer o próximo exercício (ou “Concluir lição”), com
 “Repetir” ao lado. O editor do professor organiza a montagem em três etapas,

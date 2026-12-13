@@ -67,8 +67,9 @@
 - A **nota ativa** tem um ciclo de vida visível: ataque (halo cresce), sustentação
   (halo estável) e saída (halo e anel se apagam). Um anel de progresso ao redor
   da nota avança durante a duração real dela, então notas de 1, 1½ ou 2 tempos
-  mostram o tempo proporcional. Perto do fim, um pequeno cometa percorre uma
-  trilha pontilhada até a próxima nota e “entrega” o destaque a ela.
+  mostram o tempo proporcional. Perto do fim, o próprio anel se desenrola numa
+  linha translúcida, atravessa rapidamente até a próxima nota e se recolhe no
+  novo anel de progresso, que já começa a contar a duração seguinte.
 - A próxima nota **não** recebe figura pontilhada nem círculo extra: a
   transferência e a própria ordem do padrão já indicam qual vem. O pontilhado
   antigo foi removido para não competir com a animação principal.
@@ -89,7 +90,7 @@
 | troca de volta | a partitura desliza para centrar a volta | `.staff-scroll` |
 | troca de nota | o nome da nota faz um fade curto (190 ms) | `.now-name` |
 | nota ativa | halo com ataque/sustentação/saída + anel de progresso na duração da nota | `.staff-note-halo`, `.staff-note-progress` |
-| passagem de foco | cometa pontilhado da nota atual até a próxima | `.staff-transfer` |
+| passagem de foco | anel se desenrola em linha translúcida e se recolhe no anel seguinte | `.staff-transfer-path` |
 | contagem | disco entra, número dá um pulo; anel pulsa | `.count-in-*` |
 | progresso | segmento atual fica âmbar; concluídos viram verde | `.volta-seg` |
 | piano | auto-follow só quando a tecla se aproxima da borda | `.piano-scroll` |
