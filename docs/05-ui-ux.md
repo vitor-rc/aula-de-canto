@@ -40,6 +40,10 @@
   a atual fica centralizada (88% da largura) e as vizinhas aparecem parcialmente
   nas bordas. Ao mudar de volta, a faixa desliza suavemente. O aluno também pode
   arrastar/rolar a faixa horizontalmente quando quiser espiar outra volta.
+- Fora da execução (inicial, pausado ou concluído), **cada nota da volta atual é
+  um botão**: clique, toque ou Enter toca aquela altura pontualmente, com alvo
+  ampliado em volta da nota e anel no hover/foco. As voltas vizinhas continuam
+  decorativas e não entram na tabulação.
 - A faixa de voltas (até 24 voltas) usa um segmento por volta: verde para
   concluídas, âmbar para a atual, creme para as próximas. Acima de 24 voltas,
   vira uma barra contínua. A legenda mostra “volta X de Y” e “nota N de M” (ou
@@ -111,7 +115,9 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
 - O teclado do piano usa **tabindex móvel**: um único ponto de tabulação; setas
   navegam entre as teclas, Home/End vão aos extremos. O anel de foco é desenhado
   por dentro da tecla para não ser recortado pelo scroller; na execução o piano
-  decorativo sai da ordem de tabulação.
+  decorativo sai da ordem de tabulação. Na partitura, cada nota da volta atual é
+  um botão com `aria-label` (“Ouvir Dó2, grau 1”); as vizinhas seguem
+  `aria-hidden`.
 - A partitura tem `role="img"` com título/descrição; as voltas vizinhas são
   `aria-hidden` e a atual é a imagem principal. O piano não interativo expõe um
   resumo (“nota atual / próxima”) como `role="img"`. O progresso é um

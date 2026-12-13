@@ -19,7 +19,8 @@ em `public/audio/piano/`; fonte, licença e subconjunto em
 A rota `#/a/<payload>` tem duas telas no mesmo link: visão geral da lição
 (progresso segmentado, CTA “Continuar” para o próximo exercício e lista compacta
 na ordem da lição) e prática focada (partitura SVG deslizante com as voltas
-anterior, atual e próxima, faixa de voltas, nota atual, piano deslizante com
+anterior, atual e próxima, notas da volta atual clicáveis fora da execução, faixa
+de voltas, nota atual, piano deslizante com
 auto-follow, pan horizontal e teclas ao redor da lição tocáveis, count-in 3-2-1, cartão “Respire” na passagem entre
 voltas e rodapé fixo). Práticas de texto mostram categoria, instrução, passos e
 aviso, sem piano.
