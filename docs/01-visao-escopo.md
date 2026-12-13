@@ -1,9 +1,8 @@
 # 01 — Visão e escopo do app de Estudos de Canto
 
-> Fonte principal: áudios do Bruno transcritos em `ideias-bruno/transcricoes/whisper-large-v3-mlx/*.txt`
-> (3 áudios, 2026-12-11). Inspiração secundária: `downloads/transcricoes/*.txt`
-> (demos de apps de vocalize e do Guilherme Vareschini). Este doc destila essas fontes;
-> a decisão de stack está em [02-arquitetura-stack.md](02-arquitetura-stack.md).
+> Fonte principal: transcrições dos áudios do professor (6 áudios, 2026-12-11) e
+> uma demonstração do fluxo de vocalizes. Este doc destila essas fontes; a decisão
+> de stack está em [02-arquitetura-stack.md](02-arquitetura-stack.md).
 
 ## Objetivo central (nas palavras do Bruno)
 
@@ -19,11 +18,13 @@ pianinho subindo de tom, sem checar nada. Isso **não** resolve o problema do Br
 O pulo do gato é o **controle do professor, não do aluno**:
 
 - Bruno (professor) define, por aluno e por exercício: o **padrão** (ex.: 1-2-3-2-1),
-  a **extensão** (nota grave → nota aguda), a **velocidade** (BPM) e a **ordem**.
+  a **extensão** (nota grave → nota aguda), a **velocidade** (BPM), a **duração de
+  cada nota**, a **respiração entre voltas** e a **ordem**.
 - O aluno abre o app/link e vê **somente os exercícios dele**, prontos. Ele não
   escolhe tom — se autorregular, pode pôr grave/agudo demais e se machucar.
-- Na semana seguinte, Bruno troca o exercício no perfil/plano do aluno (remove o
-  antigo, libera o novo) do painel dele.
+- Na semana seguinte, Bruno gera um **link novo** com o exercício novo. No MVP não
+  há perfil do aluno; Bruno concluiu que um link por lição "não é um problema"
+  (áudio 22.03.17). Perfil/liberação por aluno exige backend (fase 3).
 
 > "Eu não quero que o aluno abra lá e tenha todos os vocalizes que o Bruno costuma
 > passar para os alunos dele, e aí ele autorregula." — Bruno, áudio 17.05.58
@@ -39,15 +40,18 @@ flowchart LR
   ALUNO -.->|marca exercício feito\n(só no aparelho dele, MVP)| PROG["Progresso local"]
 ```
 
-Fluxo do professor: cadastra/libera exercícios → aluno vê só os liberados →
-semana nova, troca o que está liberado. Fluxo do aluno: abre → lista dos
-"áudios de exercícios" dele → clica, canta junto, terminou, vai para o próximo.
+Fluxo do professor no MVP: monta a lição com os exercícios da semana → gera o
+link → aluno abre só aquilo. Semana nova, gera um link novo (G13). Fluxo do aluno:
+abre → lista dos "áudios de exercícios" dele → clica, canta junto, terminou, vai
+para o próximo.
 
 ## O que entra / o que não entra
 
 | | Item | Fase |
 |---|---|---|
 | ✅ | **Vocalizes com padrão + extensão + BPM definidos pelo professor**, aluno só toca | MVP (núcleo) |
+| ✅ | **Padrão além da oitava**: sétima abaixo (7↓), nona (9) e até décima segunda (12) | MVP |
+| ✅ | **Duração por nota** e **passagem com respiração/acorde entre voltas** | MVP |
 | ✅ | **Exercícios de texto** (respiração, dicção, rotação de língua, LaxVox...): catálogo ou texto livre, liberado por aluno | MVP |
 | ✅ | Professor usa presets ou monta o padrão na lição e ajusta extensão/BPM | MVP; biblioteca própria reutilizável fica para necessidade observada |
 | ⏳ | Vídeo curto de 30s acoplado a um exercício de texto (opcional; texto sozinho resolve) | Fase 2 |
@@ -79,18 +83,23 @@ Dos demos públicos de apps de vocalize e dos vídeos transcritos:
 flowchart TD
   L["Lesson (lição/plano enviado ao aluno)\n{ v:1, title, student?, blocks[] }"]
   L --> T["TextBlock\n{ type:'text', exerciseId?, title, instruction }"]
-  L --> V["VocalizeBlock\n{ type:'vocalize', title, pattern[], lowMidi, highMidi,\n  rangeMode, stepSemitones, bpm, beatsPerNote, countInBeats, direction }"]
+  L --> V["VocalizeBlock\n{ type:'vocalize', title, pattern[], lowMidi, highMidi,\n  rangeMode, stepSemitones, bpm, beatsPerNote, noteBeats?,\n  voltaGapBeats?, voltaGapChord?, voltaGapChordHits?,\n  countInBeats, direction }"]
   T -.->|exerciseId referencia| CAT["Catálogo de exercícios\n(textos versionados no repo)"]
 ```
 
 - `Lesson`: a unidade enviada ao aluno. Hoje é serializada na URL (ver doc 02);
   amanhã pode virar o corpo de uma API sem mudar o formato.
 - `pattern`: sequência de **offsets em semitons** a partir da nota-base da volta.
-  No editor atual, os botões representam **graus da escala maior**, convertidos
-  para semitons no formato salvo: `1-2-3-2-1` → `[0,2,4,2,0]` e
-  `1-3-5-8-5-3-1` → `[0,4,7,12,7,4,0]`. Também há preset para a sequência
-  `1-3-5-8-3-5-3-1` transcrita do Bruno. Isso é independente da transposição
-  cromática **entre voltas** (G2).
+  No editor, os botões representam **graus da escala maior**, convertidos para
+  semitons no formato salvo: `1-2-3-2-1` → `[0,2,4,2,0]`,
+  `1-3-5-8-3-5-3-1` → `[0,4,7,12,4,7,4,0]`, `1-3-5-3-1` → `[0,4,7,4,0]` e
+  `1-3-5-8-9-8-5-3-1` → `[0,4,7,12,14,12,7,4,0]`.
+  A paleta principal vai de **7↓** (`-1`) a **12** (`+19`); uma entrada avançada
+  (“Outra nota”) aceita qualquer semitom de `-24..+24` (ex.: `+18`, oitava e meia
+  cromática). Isso cobre sétima de grau, sétima de intervalo, nona e desenhos de
+  mais de uma oitava. O editor também tem presets (inclusive a sequência
+  `1-3-5-8-3-5-3-1` do Bruno). Isso é independente da transposição cromática
+  **entre voltas** (G2).
 - `lowMidi`/`highMidi`: limites definidos pelo professor, interpretados conforme
   `rangeMode`: em `'base'`, limitam a primeira/última nota-base e o padrão pode
   ultrapassá-los; em `'sounding'`, limitam a nota mais grave/aguda realmente
@@ -98,6 +107,16 @@ flowchart TD
   novos é `'sounding'`; links antigos sem o campo usam `'base'` para não mudar de
   significado. **Internamente só MIDI number**; nome da nota e oitava são camada
   de exibição (Dó2 = C3 científico = MIDI 48 na notação adotada).
+- `noteBeats`: duração individual de cada nota do padrão, em tempos (paralelo a
+  `pattern`). Ausente = todas usam `beatsPerNote`; links antigos continuam com a
+  duração global. O editor permite alongar uma nota específica sem mudar as outras.
+  A duração vale para aquela posição do padrão em **todas as voltas**; uma nota
+  longa em uma única ocorrência ainda não é modelada.
+- `voltaGapBeats`/`voltaGapChord`/`voltaGapChordHits`: **passagem entre voltas** —
+  silêncio e, opcionalmente, uma tríade na base da próxima volta para o aluno
+  respirar. `voltaGapChordHits` escolhe um ataque sustentado (default/legado) ou
+  dois ataques (“tchan, tchan”). Ausentes em links antigos = 0/false/1; exercícios
+  novos usam 2 tempos e um ataque; a demo usa dois ataques (G11).
 - `countInBeats`: cliques de preparação antes da primeira nota. Exercícios novos
   usam 3 (contagem 3-2-1); links antigos sem o campo usam 0, e links que já tinham
   4 continuam com 4 (contagem 4-3-2-1) para não quebrar o seletor nem o áudio.
@@ -112,6 +131,9 @@ flowchart TD
 - **Padrão**: a fórmula melódica de uma volta (1-2-3-2-1, 1-3-5-8-3-5-3-1…).
 - **Volta**: uma repetição do padrão numa nota-base; a extensão inteira é a
   sequência de voltas transpostas.
+- **Passagem**: pausa de respiração entre voltas, com acorde opcional que dá a
+  base da próxima entrada.
+- **Duração por nota**: cada nota do padrão pode ter seu próprio número de tempos.
 - **Extensão/tessitura**: do grave ao agudo que o professor liberou para aquele
   aluno naquele exercício.
 - **LaxVox**: exercício com tubo de ressonância (texto + instrução, sem áudio guiado).
@@ -125,11 +147,14 @@ muda só o ponto indicado.
 |---|---|---|---|
 | G1 | Feedback de afinação por microfone entra no MVP? | **Não** (Bruno: "momento dois"). MVP é só áudio-guia, sem permissão de microfone. | MVP dobra: `getUserMedia` + detector de pitch (YIN/autocorrelação), calibração de latência, atrito no iOS Safari. |
 | G2 | A transposição **entre voltas** é cromática ou por degraus da escala? | **Cromática** — app de referência: "sobe meio tom a cada volta"; `stepSemitones=1`. Os intervalos internos do padrão continuam sendo definidos separadamente, hoje por graus da escala maior no editor. | Trocar apenas o gerador das bases das voltas; não mudar os offsets do padrão. |
-| G3 | Como Bruno cria um padrão novo no MVP? | Presets prontos (1-2-3-2-1, 1-3-5-8…) + editor simples de clicar notas numa faixa de 1 oitava, com preview. Importar MIDI = fase 2 (Bruno: "desenhar na plataforma é mais fácil; MIDI é uma vez só"). | MVP atrasado por parser MIDI + quantização de tempos. |
+| G3 | Como Bruno cria um padrão novo no MVP? | Presets prontos (1-2-3-2-1, 1-3-5-8…) + editor de clicar graus de **7↓ a 12** (sétima de grau, nona e décima segunda) + entrada avançada de qualquer semitom `-24..+24` (ex.: `+18`, oitava e meia cromática), com preview. Importar MIDI = fase 2 (Bruno: "desenhar na plataforma é mais fácil; MIDI é uma vez só"). | MVP atrasado por parser MIDI + quantização de tempos. |
 | G4 | A extensão sobe e **desce** (sobe até o topo, volta descendo) ou só sobe e reinicia? | Campo `direction: 'asc-desc'` como default. | Só muda o gerador de sequência de voltas. |
 | G5 | Timbre do áudio-guia: piano amostrado ou síntese simples (seno/triângulo)? | **Piano amostrado** (Splendid Grand Piano, camada MP, domínio público; 14 raízes locais em `app/public/audio/piano/`), com **fallback para a síntese WebAudio** se download/decode falhar. Sem Tone.js/Sampler lib. | Trocar a fonte de samples ou o mapeamento de raízes; o scheduler e os links não mudam. |
 | G6 | Nome das notas na tela: notação brasileira (Dó) ou científica (C)? | **Dó/Ré…** com oitava pequena (Dó3), público brasileiro; MIDI é a fonte da verdade por baixo. | Só camada de formatação. |
 | G7 | Modo professor protegido por login? | Não no MVP — quem abre o editor local gera link, igual a qualquer gerador de link. Aceitável no teste de conceito. | Exige backend/conta (fase 3). |
 | G8 | Bruno edita a lição pelo celular ou pelo computador? | Editor usável nos dois, mas pensado desktop-first (montar padrão é tarefa de bancada). | Priorizar touch/teclado virtual no editor. |
 | G9 | A extensão limita as bases ou todas as notas cantadas? | **Configurável por exercício** (`rangeMode`), pois os dois usos existem. Novo vocalize: `'sounding'`; links antigos: `'base'`. Player/editor sempre mostram a extensão cantada e, se diferente, as bases. | Afeta `getBaseRange()`, validação, payload, rótulos e resumo das faixas; não exige outra versão de URL porque o default legado é explícito. |
-| G10 | Há preparação antes de cantar? | **3 cliques (3-2-1)** em exercícios novos, configurável para 0/2/3. Links antigos sem `countInBeats`: 0; links com 4 continuam 4 (4-3-2-1) e aparecem como opção legada. O clique é percussivo e distinto do piano; a primeira nota entra no tempo seguinte ao “1”. Pausa entre voltas não entra sem necessidade observada. | O scheduler já usa o mesmo relógio para cliques e notas; ajustar o campo não muda o domínio. |
+| G10 | Há preparação antes de cantar? | **3 cliques (3-2-1)** em exercícios novos, configurável para 0/2/3. Links antigos sem `countInBeats`: 0; links com 4 continuam 4 (4-3-2-1) e aparecem como opção legada. O clique é percussivo e distinto do piano; a primeira nota entra no tempo seguinte ao “1”. A respiração **entre** voltas é o G11. | O scheduler já usa o mesmo relógio para cliques e notas; ajustar o campo não muda o domínio. |
+| G11 | Como o aluno respira entre voltas? | **Passagem configurável por exercício**: `voltaGapBeats` (0–8; novos = 2), `voltaGapChord` (novos = `true`) e `voltaGapChordHits` (1 = sustentado/default, 2 = “tchan, tchan”). O acorde é uma tríade maior na **base da próxima volta**, com ataque suave; a próxima nota entra depois da passagem. Links antigos emendam (0/false/1). A demo usa dois ataques, seguindo o gesto imitado no 22.03.17 (doc 04); passagem mais elaborada (progressão/cadência) fica para quando a necessidade aparecer. | Muda só o gerador da linha do tempo e a duração; a extensão cantada não muda. |
+| G12 | Uma nota específica pode durar mais? | **Sim**: `noteBeats[]` paralelo ao padrão; ausente = `beatsPerNote` em todas (legado). O editor tem uma duração por nota, além da duração padrão que se aplica a todas. A duração é por posição do padrão e se repete em cada volta; ocorrência isolada fica para quando aparecer. | O scheduler, a pauta e o total de duração passam a usar a linha do tempo por nota; o link cresce um pouco. |
+| G13 | Link por lição ou perfil do aluno? | **Link por lição** no MVP. Bruno: "não é um problema" e "não é a ideia inicial, mas também não é um problema". Perfil/liberação por aluno no servidor exige backend (fase 3). | Antecipa backend/login; o `LessonJSON v1` já serve de payload. |

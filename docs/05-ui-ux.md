@@ -1,0 +1,100 @@
+# 05 — UI/UX do player e do editor
+
+> Revisão de interface feita depois do MVP. O objetivo era deixar a prática
+> **simples e elegante**, com **animações curtas** e **continuidade** entre
+> visão geral, contagem, canto, passagem e conclusão. As decisões abaixo são o
+> contrato visual do app; o código vive em `app/src/ui/` e `app/src/index.css`.
+
+## Princípios
+
+1. **Uma ação principal por tela.** No aluno, o rodapé fixo concentra a ação
+   (ouvir/parar/concluir); na visão geral, o CTA “Continuar” aponta para o
+   próximo exercício incompleto.
+2. **A tela explica o estado, não o histórico.** O aluno vê a nota atual, a volta
+   atual e a extensão; os detalhes técnicos (notas/volta, duração, bases) ficam
+   em chips e numa linha de apoio.
+3. **Continuidade antes de espetáculo.** A partitura, o cartão de nota, a faixa
+   de voltas e o piano mudam juntos. As animações explicam a mudança de estado
+   em 160–240 ms; nada balança ou pisca sem motivo.
+4. **Papel, tinta e um acento.** Creme para o fundo, verde para ação/progresso,
+   âmbar para o “agora” (nota ativa, respiração, conclusão). Títulos em serif;
+   controles em sans.
+5. **Mobile primeiro.** O layout foi desenhado em 390×844 e 320×680; tablet e
+   desktop reorganizam o mesmo conteúdo, sem criar uma segunda interface.
+
+## Estados da prática
+
+| Estado | Partitura | Cartão central | Piano | Rodapé |
+|---|---|---|---|---|
+| `idle` | primeira nota com anel tracejado | nota inicial + grau | interativo; primeira nota marcada | Ouvir e cantar; marcar feito; próximo |
+| `count-in` | esmaecida, com disco 3‑2‑1 | “Entra em Dó2” + grau | “Prepare-se” | Parar (neutro) |
+| `playing` | nota ativa em âmbar, próxima tracejada | nota atual + grau | tecla ativa em âmbar, próxima em âmbar suave | Parar |
+| passagem | próxima volta já posicionada; primeira nota tracejada | “Respire” + próxima nota | próxima tecla em destaque | Parar |
+| `interrupted` | última volta | “Pausado” | interativo | Recomeçar |
+| `ended` | última volta | “Muito bem!” | interativo | Próximo/Concluir lição (âmbar); Repetir; Feito |
+
+- O **som/exercício** definido pelo professor (ex.: “brrr”, “contagem”) aparece
+  como subtítulo do título quando acrescenta informação; quando é só repetição do
+  título, fica oculto para não duplicar.
+- A faixa de voltas (até 24 voltas) usa um segmento por volta: verde para
+  concluídas, âmbar para a atual, creme para as próximas. Acima de 24 voltas,
+  vira uma barra contínua. A legenda mostra “volta X de Y” e “nota N de M” (ou
+  “pronto”, “respire”, “preparando”, “pausado”, “concluído”).
+- A linha de apoio abaixo dos chips guarda só o que não está em outro lugar:
+  duração aproximada e, quando a lição usa bases diferentes da extensão cantada,
+  a faixa de bases. Contagem de notas e de voltas já está no padrão e na faixa.
+- No fim do áudio, o exercício é **marcado como feito automaticamente** (o aluno
+  ainda pode desmarcar em “Feito”). Isso mantém a visão geral coerente com o que
+  acabou de ser cantado e simplifica o próximo passo.
+- O botão “Próximo” no rodapé vira “Concluir lição” no último exercício; no
+  estado `ended`, a ação primária é ir para o próximo/concluir.
+
+## Movimento
+
+| Momento | Efeito | Onde |
+|---|---|---|
+| troca de tela | fade de 200 ms (160 ms ao voltar) | `.screen-swap` |
+| troca de exercício | fade + entrada do conteúdo | chave por exercício |
+| troca de volta | a pauta entra suave (240 ms) | `.staff-volta` |
+| troca de nota | o nome da nota sobe 5 px (190 ms) | `.now-name` |
+| nota ativa | halo âmbar com `transform-box: fill-box` | `.staff-note-halo` |
+| contagem | disco entra, número dá um pulo; anel pulsa | `.count-in-*` |
+| progresso | segmento atual fica âmbar; concluídos viram verde | `.volta-seg` |
+| conclusão | check com pop; CTA âmbar | `.row-number`, `.now-check` |
+
+Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
+
+## Layout responsivo
+
+- **≤ 560 px:** uma coluna; rodapé com ação principal em largura total e duas
+  secundárias na linha de baixo; teclado de 122 px de altura.
+- **560–699 px:** uma coluna com os mesmos componentes; o conteúdo respira.
+- **≥ 700 px (retrato estreito):** pauta, transporte e piano empilhados, com
+  largura limitada (640/620 px) para não esticar a pauta.
+- **≥ 700 px (paisagem) e ≥ 900 px:** pauta e piano lado a lado; a nota atual e a
+  faixa de voltas formam uma linha de transporte abaixo, antes do rodapé fixo.
+- O `main` da prática reserva espaço para o rodapé fixo; o editor reserva espaço
+  para a barra fixa de link. Nenhum controle fica atrás das barras.
+
+## Acessibilidade
+
+- Alvos de toque principais ≥ 44×44 px; as teclas brancas do piano ficam em
+  ~37–44 px de largura e as pretas são mais estreitas (representação de um
+  teclado real; a navegação por setas do grupo cobre o teclado).
+- O teclado do piano usa **tabindex móvel**: um único ponto de tabulação; setas
+  navegam entre as teclas, Home/End vão aos extremos.
+- A partitura tem `role="img"` com título/descrição; o progresso é um
+  `progressbar` com labels; a região `aria-live` anuncia abertura, passagem e
+  conclusão.
+- Contraste mínimo 4,5:1 nos textos pequenos. O âmbar usa tinta escura
+  (`--accent-ink`), não branco.
+- O rodapé fixo respeita `safe-area-inset-bottom`; o topo, `safe-area-inset-top`.
+
+## Limites conhecidos / próximos passos
+
+- O navegador/gesto “voltar” do celular sai da lição; o retorno à visão geral é
+  pelo botão da esquerda. Sincronizar histórico com a tela de prática é uma
+  evolução possível (ex.: rota por exercício).
+- O volume ainda não é persistido entre recarregamentos.
+- A lição vazia tem estado próprio, mas links válidos sempre têm ao menos um
+  exercício (o schema v1 exige).

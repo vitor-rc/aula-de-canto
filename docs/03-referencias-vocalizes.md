@@ -1,6 +1,6 @@
 # 03 — Referências de extensão e preparação em vocalizes
 
-> Pesquisa de apoio à decisão G9/G10 do [01-visao-escopo.md](01-visao-escopo.md).
+> Pesquisa de apoio às decisões G9/G10/G11 do [01-visao-escopo.md](01-visao-escopo.md).
 > Não é revisão sistemática nem recomendação clínica. O comportamento do app deve
 > ser validado com os exercícios reais do Bruno.
 
@@ -58,9 +58,17 @@ O app adota **3 tempos para exercícios novos** (contagem 3-2-1), configurável 
 0/2/3, e **0 para links antigos**; links que já tinham 4 continuam em 4 (4-3-2-1) e
 aparecem como opção legada no editor. O clique é curto e percussivo (ruído
 band-pass ~3 kHz + seno curto, acento no último tempo), distinto do piano; a
-primeira nota entra no tempo seguinte ao “1”. Pausa entre voltas é uma opção
-legítima em Singing Carrots e Patrick Kelly, mas não há evidência para escolher um
-default agora; fica fora até surgir necessidade nos testes reais.
+primeira nota entra no tempo seguinte ao “1”.
+
+A **respiração entre voltas** já é uma opção em Singing Carrots e Patrick Kelly e
+foi pedida pelo Bruno no teste do protótipo (áudio 22.03.17): sem a passagem, o
+aluno não tem tempo de respirar entre uma transposição e a seguinte. O app adota
+**2 tempos de passagem com acorde** nos exercícios novos (`voltaGapBeats` +
+`voltaGapChord`); links antigos emendam (0/false) e o professor pode escolher
+1/2/3/4 tempos, desligar o acorde ou usar **dois ataques**
+(`voltaGapChordHits=2`, o “tchan, tchan” imitado pelo Bruno). A passagem é só uma
+tríade de referência na base da próxima volta; progressões/cadências mais
+elaboradas ficam para quando a necessidade aparecer.
 
 ## Limites
 

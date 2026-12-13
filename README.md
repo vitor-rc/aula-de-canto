@@ -12,17 +12,24 @@ o aluno só abre o link e canta junto.
    stack (web estática sem backend), lição na URL, motor de áudio, roadmap.
 3. [docs/03-referencias-vocalizes.md](docs/03-referencias-vocalizes.md) — referências
    de mercado para extensão cantada × bases e count-in.
+4. [docs/04-analise-exemplos-bruno.md](docs/04-analise-exemplos-bruno.md) — análise
+   musical dos exemplos cantados (notas, tempo, sílabas, acorde e pausas),
+   separando o que foi medido do que é suposição.
+5. [docs/05-ui-ux.md](docs/05-ui-ux.md) — contrato visual, estados da prática,
+   animações/continuidade, responsividade e acessibilidade do player e do editor.
 
-Resumo da decisão: Vite + React + TypeScript, SPA estática, lição serializada
-na URL (`#/a/…`), WebAudio próprio com piano amostrado local e fallback sintetizado,
-sem backend/login/global-state no MVP. Flutter e backend ficam para quando houver
+Resumo da decisão: Vite + React + TypeScript, SPA estática, lição comprimida
+(deflate) e serializada na URL (`#/a/…`), WebAudio próprio com piano amostrado
+local e fallback sintetizado, sem backend/login/global-state no MVP. Flutter e backend ficam para quando houver
 gatilho concreto (doc 02).
 
 ## App (`app/`)
 
 MVP implementado: editor do professor (`#/criar`), player do aluno via link
-(`#/a/…`) com visão geral e prática focada (partitura/piano), e motor de vocalize
-com testes. Como rodar/testar: [app/README.md](app/README.md).
+(`#/a/…`) com visão geral e prática focada (partitura/piano + faixa de voltas),
+padrão de 7↓ a 12ª, duração por nota, respiração/acorde entre voltas (um ou dois
+ataques), marcação automática de exercício concluído e motor de vocalize com testes.
+Como rodar/testar: [app/README.md](app/README.md).
 
 ## Publicação
 
@@ -30,12 +37,6 @@ O deploy é automático: todo push para `main` dispara o workflow
 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml), que builda `app/`
 e publica em GitHub Pages. Também é possível rodar manualmente via
 `workflow_dispatch`. O site fica em
-`https://<usuario>.github.io/aula-de-canto/` (substitua `<usuario>` pelo dono do
-repositório). O app usa Vite com `base: './'` e rotas por hash, então funciona
+`https://vitor-rc.github.io/aula-de-canto/`. O app usa Vite com `base: './'` e rotas por hash, então funciona
 nesse subdiretório sem configuração extra.
 
-## Fontes brutas (não editar)
-
-- `ideias-bruno/` — áudios do Bruno + transcrições Whisper (referência principal).
-- `downloads/` — vídeos/transcrições de apps de vocalize e do Guilherme Vareschini
-  (inspiração). Decisões e escopo vivem nos docs acima, não nelas.

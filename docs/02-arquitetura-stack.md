@@ -2,8 +2,10 @@
 
 > Depende de [01-visao-escopo.md](01-visao-escopo.md). Status: **MVP implementado
 > em `app/`** — editor, player via URL em duas telas (visão geral + prática),
-> extensão configurável, count-in, scheduler WebAudio e piano amostrado com fallback
-> sintetizado, com testes de domínio/scheduler/piano/geometria musical/renderização.
+> extensão configurável, padrão de 7↓ a 12ª, duração por nota, respiração/acorde
+> entre voltas (um ou dois ataques), count-in, scheduler WebAudio e piano amostrado
+> com fallback sintetizado, com testes de domínio/scheduler/piano/geometria
+> musical/renderização.
 > Build/lint/testes são verificados a cada alteração. O aceite de áudio num
 > iPhone/iPad físico continua manual (chave de silencioso, ligação/background,
 > carga das amostras). Se uma decisão mudar, atualizar este arquivo em vez de
@@ -23,11 +25,11 @@ presets entram apenas quando houver necessidade observada.
 
 ```mermaid
 flowchart LR
-  EDIT["Editor do professor\n(React, /criar)"] -->|LessonJSON v1| ENC["encodeLesson()\nUTF-8 → base64url"]
+  EDIT["Editor do professor\n(React, /criar)"] -->|LessonJSON v1| ENC["encodeLesson()\nUTF-8 → deflate → base64url"]
   ENC --> URL["Link #/a/…\n→ WhatsApp → aluno"]
-  URL --> DEC["decodeLesson()\nvalida schema v1"]
+  URL --> DEC["decodeLesson()\ninflate (se preciso) + valida v1"]
   DEC --> PLAYER["Player do aluno\n(lista de exercícios)"]
-  PLAYER --> EXPAND["expandPattern()\npadrão × extensão × BPM"]
+  PLAYER --> EXPAND["expandBlockPlan()\nnotas + durações + passagens"]
   EXPAND --> SCHED["AudioScheduler\nWebAudio lookahead"]
   SCHED --> PIANO["Piano amostrado\n14 raízes + reverb"]
   SCHED -.fallback.-> SYNTH["Voz síntese\n(oscilador + envelope)"]
@@ -49,7 +51,7 @@ por um link de WhatsApp para o celular do aluno. Comparando as candidatas para
 | Aluno abrir no celular pela 1ª vez | ⚠️ Download de vários MB de runtime CanvasKit antes de cantar a primeira nota. | ✅ Bundle inicial pequeno (dezenas–centenas de KB), HTTPS estático. | ✅ Svelte é leve; Next é pesado para isto. |
 | Custo neste repo (contexto, não critério durável) | ❌ Exigiria SDK/toolchain e reescrever o MVP existente. | ✅ MVP e toolchain já existem neste diretório. | ⚠️ Reescreveria uma UI já implementada, sem ganho funcional claro. |
 | Futuro Android/iOS | ✅ É o forte do Flutter. | ⚠️ Não é nativo: converte-se via **Capacitor** (embrulha este mesmo SPA) quando precisar de loja/push — ver "migração". | ⚠️ Idem. |
-| Backend depois? | Neutro | ✅ Este formato de `LessonJSON v1` vira payload de API sem retrabalho. | Neutro |
+| Backend depois? | Neutro | ✅ Este formato de `LessonJSON v1` vira payload de API sem retrabalho; a compressão do link é só transporte. | Neutro |
 
 **Conclusão:** Flutter só se paga quando o app for **nativo de verdade**
 (push confiável, áudio em background, lojas). Para provar o conceito didático o
@@ -85,10 +87,15 @@ independentes mexendo no mesmo estado de UI — gatilho explícito, não agora.
 
 ## A lição na URL — desenho e limites honestos
 
-Formato: `https://<host>/#/a/<payload>` onde `payload = base64url(UTF-8(JSON))`
-de uma `LessonJSON{v:1,…}`. Fragmento (`#`) e não query `?l=`: o payload nunca
-vai ao servidor (host estático não precisa de fallback de rota, funciona em
-GitHub Pages/qualquer pasta), e copiar/colar o link preserva tudo.
+Formato: `https://<host>/#/a/<payload>` onde
+`payload = "z" + base64url(deflate(UTF-8(JSON)))` de uma `LessonJSON{v:1,…}`.
+Links legados sem o prefixo `z` continuam sendo lidos como
+`base64url(UTF-8(JSON))` puro; o prefixo distingue os dois transportes. A
+compressão usa `fflate` (deflate síncrono, ~8 KB no bundle) e foi adotada quando
+a demo com cinco blocos passou de 2.100 caracteres para ~700. Fragmento (`#`) e
+não query `?l=`: o payload nunca vai ao servidor (host estático não precisa de
+fallback de rota, funciona em GitHub Pages/qualquer pasta), e copiar/colar o link
+preserva tudo.
 
 - **Prós:** zero cadastro para o aluno (clicou no WhatsApp, cantou); professor
   gera link na hora; hosting estático grátis; bug report = colar o link;
@@ -97,8 +104,9 @@ GitHub Pages/qualquer pasta), e copiar/colar o link preserva tudo.
   - **Tamanho.** URLs confortáveis até ~2.000 caracteres (limites práticos de
     browsers/mensageiros). Orçamento: ids do catálogo (`exerciseId`) em vez de
     texto longo dentro do link; medir a URL completa no editor e avisar o professor
-    se passar do orçamento. Compressão (deflate) só se medições reais pedirem —
-    YAGNI com gatilho, não antes.
+    se passar do orçamento. A compressão deflate foi adotada quando a medição da
+    demo com cinco blocos pediu (de ~2.140 para ~706 caracteres), mantendo o
+    decoder dos links antigos sem prefixo.
   - **Sem revogação nem trava de edição.** Quem tem o link tem a lição para
     sempre, e um aluno esperto pode editar o payload e pôr a extensão onde
     quiser — furando o princípio "professor controla". No teste de conceito
@@ -112,7 +120,15 @@ GitHub Pages/qualquer pasta), e copiar/colar o link preserva tudo.
   distingue versão futura de conteúdo inválido. Decoders antigos precisam continuar
   disponíveis; mudança de semântica exige nova versão e links antigos como fixtures.
   Campos aditivos podem permanecer em v1 quando têm default legado explícito:
-  `rangeMode` ausente = `'base'` e `countInBeats` ausente = `0`.
+  `rangeMode` ausente = `'base'`, `countInBeats` ausente = `0`, `noteBeats` ausente =
+  `beatsPerNote`, `voltaGapBeats` ausente = `0`, `voltaGapChord` ausente = `false` e
+  `voltaGapChordHits` ausente = `1` (acorde sustentado).
+  O codec só mantém `voltaGapBeats`/`voltaGapChord` quando há passagem e
+  `voltaGapChordHits` quando são dois ataques, para não inflar links de exercícios
+  que emendam voltas. Compatibilidade: o app atual lê links antigos (sem `z`) e
+  novos; o contrário **não** é garantido — um cliente antigo em aba/bundle em cache
+  não decodifica o prefixo `z` e pode rejeitar offsets fora de ±12. Como não há
+  service worker/PWA, recarregar pega a versão atual; links novos exigem o app atual.
 - **Catálogo append-only:** um link referencia `exerciseId`, então editar/remover
   esse conteúdo mudaria uma lição antiga. IDs existentes não são reutilizados nem
   alterados semanticamente; uma revisão pedagógica relevante cria outro ID.
@@ -125,8 +141,19 @@ Peças isoladas e testáveis, sem React dentro:
    → lista de notas MIDI na ordem de execução. Em `'base'`, as bases vão de
    `lowMidi` a `highMidi`; em `'sounding'`, `getBaseRange()` desloca esses limites
    pelos offsets mínimo/máximo para conter todo o padrão. Em `asc-desc`, volta
-   descendo sem repetir o topo. A matemática fica fora do React e tem testes golden,
-   incluindo offsets negativos e compatibilidade sem `rangeMode`.
+   descendo sem repetir o topo. Offsets aceitos: `-24..+24` (paleta principal do
+   editor: `7↓` a `12`; a entrada “Outra nota” aceita qualquer semitom, como `+18`
+   para oitava e meia cromática). A matemática fica fora do React e tem testes
+   golden, incluindo offsets negativos,
+   compatibilidade sem `rangeMode` e desenhos maiores que uma oitava.
+   `buildPlaybackPlan()` transforma notas + durações por nota + passagem entre
+   voltas numa linha do tempo (`note`/`gap`) usada pelo scheduler e pelas telas.
+   Cada `gap` carrega o acorde de respiração opcional (tríade maior na base da
+   próxima volta), quantos ataques (1 sustentado ou 2), e não entra depois da
+   última volta. `planDurationSeconds()` é a fonte única do total mostrado no
+   editor/player. A análise da fonte (doc 04) motivou a demo com dois ataques e a
+   opção no editor; o default de exercícios novos segue um ataque até confirmação
+   do Bruno.
 2. `PianoSampler`: piano amostrado local (Splendid Grand Piano, camada MP, domínio
    público — ver `app/public/audio/piano/NOTICE.txt`). São 14 raízes MIDI com passo
    de 6 semitons; `nearestRoot()` escolhe a mais próxima e `playbackRate` transpõe o
@@ -136,13 +163,16 @@ Peças isoladas e testáveis, sem React dentro:
    Reverb estéreo sintético de ~1s com mix ~10% e gain master, sem bibliotecas.
    O Player pré-carrega no mount (contexto suspenso), mostra `carregadas/total` e só
    habilita o play quando as raízes necessárias terminam; falha libera o fallback.
-3. `AudioScheduler`: toca cliques de count-in e notas usando o relógio do
-   `AudioContext` com lookahead (~0,12s agendado, timer de 25ms) — nunca
+3. `AudioScheduler`: toca a linha do tempo do plano (notas e passagens) usando o
+   relógio do `AudioContext` com lookahead (~0,12s agendado, timer de 25ms) — nunca
    `setTimeout` como relógio do áudio. Count-in usa `60 / bpm` por clique e entrega
    a contagem regressiva 3-2-1 na UI (4-3-2-1 em links legados); a primeira nota
    entra no tempo seguinte ao “1”. O clique é ruído band-pass ~3 kHz + seno curto,
-   com acento no último tempo, deliberadamente distinto do piano. Duração de nota =
-   `60 / bpm` × `beatsPerNote`; `setTimeout` só reflete callbacks na UI.
+   com acento no último tempo, deliberadamente distinto do piano. Duração de cada
+   nota = `60 / bpm` × `noteBeats[i]` (ou `beatsPerNote`); a passagem usa o mesmo
+   relógio, com acorde em ganho menor e leve folga antes da próxima nota. Eventos
+   atrasados por volta do background são pulados, não rajados; `setTimeout` só
+   reflete callbacks na UI.
 4. Fallback sintetizado: se download/decode falhar (ou uma raiz necessária não
    estiver pronta), o exercício inteiro usa oscilador triângulo/seno + envelope
    atual. O fallback é explícito (`lastEngine`/estado do Player) e testado; o app
@@ -161,9 +191,9 @@ tocar no scheduler — mais um motivo para mantê-los desacoplados desde já.
 ├── docs/
 │   ├── 01-visao-escopo.md     ← o que/porquê (do Bruno)
 │   ├── 02-arquitetura-stack.md← este arquivo (como)
-│   └── 03-referencias-vocalizes.md← evidências de mercado (extensão/count-in)
-├── ideias-bruno/              ← FONTE BRUTA (áudios + transcrições) — não editar
-├── downloads/                 ← FONTE BRUTA (vídeos de apps de vocalize) — não editar
+│   ├── 03-referencias-vocalizes.md← evidências de mercado (extensão/count-in)
+│   ├── 04-analise-exemplos-bruno.md← análise musical dos exemplos
+│   └── 05-ui-ux.md            ← contrato visual, estados e acessibilidade
 └── app/                       ← Vite + React + TS (MVP implementado)
     ├── public/audio/piano/    ← 14 amostras + NOTICE (domínio público)
     ├── public/NOTICE.txt      ← atribuição da clave e das amostras
@@ -187,16 +217,17 @@ A rota `#/a/<payload>` tem duas telas no mesmo estado local, sem URL extra:
    Linhas mostram número, título, meta curta, check de feito e chevron.
 2. **Prática:** cabeçalho com voltar, título, posição e volume em `details`;
    metadados do exercício (incluindo bases quando diferem da faixa cantada);
-   partitura de um ciclo do padrão; linha da nota atual
-   (nome serifado, grau, nota/volta); piano de uma oitava com auto-follow; barra
-   fina de progresso; rodapé fixo com ouvir/parar, repetir no fim, marcar feito e
-   próximo. Práticas de texto não têm piano e mostram instrução, passos, aviso,
-   marcar feito e próximo.
+   partitura de um ciclo do padrão, com figura diferente para nota curta/longa;
+   linha da nota atual (nome serifado, grau, nota/volta); piano de uma oitava com
+   auto-follow; barra fina de progresso; rodapé fixo com ouvir/parar, repetir no
+   fim, marcar feito e próximo. Práticas de texto não têm piano e mostram instrução,
+   passos, aviso, marcar feito e próximo.
 
 Estados: `idle` (primeira nota contornada, sem tecla acesa), `count-in` (partitura
 esmaecida, overlay 3-2-1, sem nota ativa), `playing` (nota ativa âmbar, próxima
-tracejada), `ended` (“Muito bem!”, sem navegação automática) e `interrupted` (banner
-ao sair do app e recomeçar). O piano é decorativo/aria-hidden durante a reprodução;
+tracejada; na passagem, subestado de respiração com cartão “Respire” e próxima
+nota no teclado), `ended` (“Muito bem!”, sem navegação automática) e `interrupted`
+(banner ao sair do app e recomeçar). O piano é decorativo/aria-hidden durante a reprodução;
 em idle/ended/interrupted as teclas são botões com preview. A pauta é SVG próprio,
 com role/title/desc, sem biblioteca de notação.
 
@@ -241,8 +272,10 @@ funcionar offline) é upgrade barato na fase 2 — não bloqueia o teste de conc
   fricção de permissão. Mitigar testando num iPhone/iPad desde o protótipo.
 - **Amostras indisponíveis:** download/decode pode falhar (rede, codec, cache); o
   fallback sintetizado mantém o exercício audível e o Player mostra o estado.
-- **Link gigante demais** (muitos exercícios com texto embutido): mitigado por
-  catálogo com `exerciseId` + aviso de orçamento da URL completa no editor.
+- **Link gigante demais** (muitos exercícios com texto embutido, `noteBeats` por
+  nota): mitigado por catálogo com `exerciseId` + aviso de orçamento da URL
+  completa no editor; arrays por nota só são gravados quando alguma nota difere
+  da duração padrão.
 - **Nome de nota com oitava trocada** (BR vs científica): mitigado com MIDI como
   verdade única e testes golden no `expandPattern` (G6).
 - **Aluno edita a URL** para mudar a própria extensão: aceito no MVP, documentado
@@ -253,11 +286,17 @@ funcionar offline) é upgrade barato na fase 2 — não bloqueia o teste de conc
 1. Web (React+Vite+TS) agora; Flutter/Capacitor só com gatilho nativo real.
 2. Sem backend, sem login, sem lib de state global — URL + `useState`/reducers
    locais quando necessário + `localStorage`.
-3. Lição = JSON versionado (`v:1`) base64url no fragmento; catálogo externo.
+3. Lição = JSON versionado (`v:1`) com deflate + base64url no fragmento (prefixo
+   `z`; links antigos sem prefixo continuam válidos); catálogo externo.
 4. Áudio = WebAudio próprio: piano amostrado local (Splendid Grand, domínio
    público) com reverb sintético e fallback sintetizado; scheduler por relógio de
    contexto; sem libs de áudio.
 5. Extensão é configurável (`sounding` para novos, `base` para links antigos) e
    count-in é configurável (3 para novos, 0 para links antigos; 4 legado mantido).
-6. REA fora deste projeto greenfield; fontes brutas (`ideias-bruno/`, `downloads/`)
-   são somente-leitura — decisões vivem nos docs, não nas transcrições.
+6. Padrão aceita `7↓` a `12` na paleta, qualquer semitom `-24..+24` na entrada
+   avançada e o mesmo intervalo no schema; duração por nota (`noteBeats`) e
+   passagem (`voltaGapBeats` + `voltaGapChord` + `voltaGapChordHits`) são
+   aditivas, com defaults legados explícitos.
+7. Link por lição é suficiente no MVP; perfil/liberação por aluno só com backend.
+8. REA fora deste projeto greenfield; as fontes brutas ficam fora do repositório
+   publicado — decisões vivem nos docs, não nas transcrições.
