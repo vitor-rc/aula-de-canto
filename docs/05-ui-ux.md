@@ -47,11 +47,14 @@
 - A linha de apoio abaixo dos chips guarda só o que não está em outro lugar:
   duração aproximada e, quando a lição usa bases diferentes da extensão cantada,
   a faixa de bases. Contagem de notas e de voltas já está no padrão e na faixa.
-- O **piano** mostra a faixa C..C que cobre a extensão do exercício, com uma
-  janela deslizante de ~8 a 17 teclas, conforme a largura. Durante a execução, ele rola suavemente apenas
-  quando a nota atual chega perto da borda; fora da execução, o aluno pode rolar
-  com dois dedos (touchpad) ou arrastar com o dedo. O convite “deslize” só
-  aparece quando a faixa realmente transborda.
+- O **piano** mostra a faixa C..C da extensão do exercício **mais duas oitavas
+  extras de cada lado**, com uma janela deslizante de ~8 a 17 teclas, conforme a
+  largura. Durante a execução, ele rola suavemente apenas quando a nota atual
+  chega perto da borda; fora da execução, o aluno pode rolar com dois dedos
+  (touchpad) ou arrastar com o dedo. Todas as teclas visíveis são botões de
+  preview quando a lição não está tocando — inclusive as bege, fora da
+  extensão — e tocam uma nota pontual. O convite “deslize” só aparece quando a
+  faixa realmente transborda.
 - No fim do áudio, o exercício é **marcado como feito automaticamente** (o aluno
   ainda pode desmarcar em “Feito”). Isso mantém a visão geral coerente com o que
   acabou de ser cantado e simplifica o próximo passo.
