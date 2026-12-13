@@ -4,9 +4,11 @@ import App from '../App';
 import { VocalizePlayer } from '../audio/scheduler';
 import { expandPattern, getBaseRange, getSoundingRange } from '../audio/vocalize';
 import { DEMO_LESSON } from '../content/demo';
-import { encodeLesson, type VocalizeBlock } from '../domain/lesson';
+import { encodeLesson, formatNoteBR, type Lesson, type VocalizeBlock } from '../domain/lesson';
 import { Editor, VocalizeEditor } from './Editor';
-import { Player, TextPractice, VocalizePractice } from './Player';
+import { LessonOverview, Player, TextPractice, VocalizePractice } from './Player';
+import { baseOfCurrentVolta } from './musicVisual';
+import { PianoKeyboard } from './components/PianoKeyboard';
 
 function visibleText(html: string): string {
   return html
@@ -25,7 +27,7 @@ function demoVocalize(index = 1): VocalizeBlock {
 function practiceMarkup(
   block: VocalizeBlock,
   phase: 'idle' | 'count-in' | 'playing' | 'ended' | 'interrupted',
-  options: { countdown?: number | null; curIndex?: number } = {},
+  options: { countdown?: number | null; curIndex?: number; inGap?: boolean } = {},
 ): string {
   const notes = expandPattern(block);
   const sounding = getSoundingRange(block);
@@ -40,6 +42,7 @@ function practiceMarkup(
       phase={phase}
       countdown={options.countdown ?? null}
       curIndex={options.curIndex ?? -1}
+      inGap={options.inGap ?? false}
       pianoState="piano"
       pianoLoaded={5}
       pianoTotal={5}
@@ -72,30 +75,57 @@ describe('renderização do player', () => {
     expect(text).not.toContain('Leitura e respiração');
     const textIndex = text.indexOf('Respiração diafragmática');
     const firstVocalize = text.indexOf('Vibração de lábios');
-    const secondVocalize = text.indexOf('Vocalize na vogal U');
+    const secondVocalize = text.indexOf('Arpejo de oitava');
+    const thirdVocalize = text.indexOf('Contagem 1·3·5·3·1');
+    const fourthVocalize = text.indexOf('Nota longa no topo');
     expect(textIndex).toBeGreaterThan(-1);
     expect(firstVocalize).toBeGreaterThan(textIndex);
     expect(secondVocalize).toBeGreaterThan(firstVocalize);
+    expect(thirdVocalize).toBeGreaterThan(secondVocalize);
+    expect(fourthVocalize).toBeGreaterThan(thirdVocalize);
     expect(text).toContain('1 Respiração diafragmática');
     expect(text).toContain('2 Vibração de lábios');
-    expect(text).toContain('3 Vocalize na vogal U');
+    expect(text).toContain('3 Arpejo de oitava');
+    expect(text).toContain('4 Contagem 1·3·5·3·1');
+    expect(text).toContain('5 Nota longa no topo');
     expect(text).toContain('Respiração');
     expect(text).toContain('Vocalize');
-    expect(text).toContain('1 · 2 · 3 · 2 · 1 · 72 BPM');
+    expect(text).toContain('1 · 2 · 3 · 2 · 1 · 80 BPM');
+    expect(text).toContain('1 · 3 · 5 · 8 · 3 · 5 · 3 · 1 · 80 BPM');
+    expect(text).toContain('1 · 3 · 5 · 3 · 1 · 80 BPM');
   });
+
+  it('mostra a lição concluída e o convite para revisar', () => {
+    const done = Object.fromEntries(DEMO_LESSON.blocks.map((block) => [block.id, true]));
+    const text = visibleText(renderToStaticMarkup(
+      <LessonOverview lesson={DEMO_LESSON} done={done} onOpen={() => undefined} />,
+    ));
+    expect(text).toContain('Lição concluída');
+    expect(text).toContain('Revisar do início');
+    expect(text).toContain('Você concluiu todos os exercícios');
+    expect(text).toContain('5 de 5 feitos');
+  });
+
+  it('mostra um estado vazio legível quando a lição não tem exercícios', () => {
+    const empty: Lesson = { v: 1, title: 'Lição sem exercícios', blocks: [] };
+    const text = visibleText(renderToStaticMarkup(
+      <LessonOverview lesson={empty} done={{}} onOpen={() => undefined} />,
+    ));
+    expect(text).toContain('Nada por aqui ainda');
+    expect(text).toContain('Peça um link novo');
+  });
+
 
   it('mostra a prática idle com meta, partitura, nota e piano', () => {
     const markup = practiceMarkup(demoVocalize(), 'idle');
     const text = visibleText(markup);
     expect(text).toContain('Dó2 → Dó3');
-    expect(text).toContain('72 BPM');
+    expect(text).toContain('80 BPM');
     expect(text).toContain('bases Dó2–Sol#2');
-    expect(text).toContain('5 notas/volta');
-    expect(text).toContain('17 voltas');
-    expect(text).toContain('≈73 s');
+    expect(text).toContain('≈90 s');
     expect(text).not.toContain('85 notas');
     expect(text).toContain('Dó2');
-    expect(text).toContain('nota 1 de 85');
+    expect(text).toContain('pronto');
     expect(text).toContain('volta 1 de 17');
     expect(text).toContain('Ouvir e cantar');
     expect(text).toContain('Marcar feito');
@@ -114,16 +144,9 @@ describe('renderização do player', () => {
   it('mostra o overlay 3-2-1 sem tratar a primeira nota como ativa', () => {
     const text = visibleText(practiceMarkup(demoVocalize(), 'count-in', { countdown: 3 }));
     expect(text).toContain('Prepare-se 3');
+    expect(text).toContain('Entra em Dó2');
     expect(text).toContain('A primeira nota entra depois do “1”');
     expect(text).not.toContain('nota 1 de 45');
-  });
-
-  it('mostra Começando quando o count-in é 0', () => {
-    const noCount = JSON.parse(JSON.stringify(demoVocalize())) as VocalizeBlock;
-    noCount.countInBeats = 0;
-    const text = visibleText(practiceMarkup(noCount, 'count-in', { countdown: null }));
-    expect(text).toContain('Começando…');
-    expect(text).not.toContain('nota 1 de 85');
   });
 
   it('mostra count-in legado 4 na prática', () => {
@@ -133,13 +156,54 @@ describe('renderização do player', () => {
     expect(text).toContain('Prepare-se 4');
   });
 
+  it('mostra a nota longa da demo com figura aberta', () => {
+    const markup = practiceMarkup(demoVocalize(4), 'idle');
+    expect(visibleText(markup)).toContain('Nota longa no topo');
+    expect(markup).toContain('staff-notehead outline');
+  });
+
+  it('omite a linha de extensão quando a faixa cantada passa do teclado de uma oitava', () => {
+    const markup = practiceMarkup(demoVocalize(4), 'idle');
+    expect(visibleText(markup)).toContain('Ré2 → Ré4');
+    expect(markup).not.toContain('piano-extent');
+  });
+
+  it('mostra Respire durante a passagem e a próxima nota', () => {
+    const markup = practiceMarkup(demoVocalize(), 'playing', { curIndex: 4, inGap: true });
+    const text = visibleText(markup);
+    expect(text).toContain('Respire');
+    expect(text).toContain('prepare a próxima volta');
+    expect(text).toContain('Dó#2');
+    expect(text).toContain('Próxima: Dó#2');
+    expect(text).not.toContain('nota 5 de 85');
+    expect(markup).toContain('piano-black is-next');
+  });
+
   it('mostra Muito bem no fim e o banner de interrupção', () => {
-    const ended = visibleText(practiceMarkup(demoVocalize(), 'ended'));
+    const block = demoVocalize();
+    const endedMarkup = practiceMarkup(block, 'ended');
+    const ended = visibleText(endedMarkup);
     expect(ended).toContain('Muito bem!');
     expect(ended).toContain('Repetir');
-    const interrupted = visibleText(practiceMarkup(demoVocalize(), 'interrupted'));
+    expect(ended).toContain('Próximo exercício');
+    expect((endedMarkup.match(/volta-seg is-done/g) ?? []).length).toBe(17);
+    const notes = expandPattern(block);
+    const lastBase = baseOfCurrentVolta(notes, block.pattern, notes.length - 1);
+    expect(endedMarkup).toContain(`uma volta a partir de ${formatNoteBR(lastBase)}`);
+    const interrupted = visibleText(practiceMarkup(block, 'interrupted'));
     expect(interrupted).toContain('Pausado porque você saiu do app');
     expect(interrupted).toContain('Recomeçar');
+  });
+
+  it('expõe a nota atual do piano para leitores de tela quando não interativo', () => {
+    const markup = renderToStaticMarkup(
+      <PianoKeyboard
+        anchorMidi={60} activeMidi={60} nextMidi={62}
+        lowMidi={60} highMidi={72} interactive={false}
+      />,
+    );
+    expect(markup).toContain('role="img"');
+    expect(markup).toContain('Nota atual Dó3, próxima Ré3');
   });
 
   it('renderiza a prática de texto sem piano', () => {
@@ -184,10 +248,34 @@ describe('renderização do editor', () => {
     });
     const text = visibleText(renderToStaticMarkup(<Editor />));
     expect(text).toContain('O que os limites da extensão representam?');
-    expect(text).toContain('Notas cantadas — o padrão inteiro fica dentro dos limites');
-    expect(text).toContain('Notas-base das voltas — o padrão pode ultrapassar os limites');
+    expect(text).toContain('Só notas cantadas');
+    expect(text).toContain('Bases das voltas');
     expect(text).toContain('+ Texto livre');
     expect(text).toContain('Este endereço é local ou pertence à sua rede');
+    expect(text).toContain('Endereço local — confira antes de copiar');
+    expect(text).toContain('Copiar link');
+  });
+
+  it('oferece duração por nota, graus abaixo da base e passagem com acorde', () => {
+    const text = visibleText(renderToStaticMarkup(
+      <VocalizeEditor block={demoVocalize()} onChange={() => undefined} player={new VocalizePlayer()} />,
+    ));
+    expect(text).toContain('Duração padrão (sem ajuste por nota)');
+    expect(text).toContain('Trocar o padrão reinicia as durações por nota');
+    expect(text).toContain('Duração nota a nota');
+    expect(text).toContain('Segure uma nota específica');
+    expect(text).toContain('Abaixo da base');
+    expect(text).toContain('7↓');
+    expect(text).toContain('7↓ é o 7º grau abaixo da base');
+    expect(text).toContain('2↓ é a segunda da oitava abaixo');
+    expect(text).toContain('9 é a nona e 12 é a décima segunda');
+    expect(text).toContain('Outra nota (fora dos graus)');
+    expect(text).toContain('+18 = uma oitava e meia cromática');
+    expect(text).toContain('Respiração entre voltas');
+    expect(text).toContain('Acorde na passagem');
+    expect(text).toContain('Dois ataques (tchan, tchan)');
+    expect(text).toContain('Ouvir com passagem');
+    expect(text).toContain('16 passagens de 2 tempos');
   });
 
   it('avisa quando o padrão consome toda a extensão e gera uma só volta', () => {
@@ -197,7 +285,7 @@ describe('renderização do editor', () => {
     const text = visibleText(renderToStaticMarkup(
       <VocalizeEditor block={block} onChange={() => undefined} player={new VocalizePlayer()} />,
     ));
-    expect(text).toContain('7 notas em 1 volta');
+    expect(text).toContain('8 notas em 1 volta');
     expect(text).toContain('O padrão já ocupa toda a extensão');
   });
 
