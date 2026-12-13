@@ -26,16 +26,20 @@
 
 | Estado | Partitura | Cartão central | Piano | Rodapé |
 |---|---|---|---|---|
-| `idle` | primeira nota com anel tracejado | nota inicial + grau | interativo; primeira nota marcada | Ouvir e cantar; marcar feito; próximo |
+| `idle` | volta atual + vizinhas nas bordas; primeira nota com anel tracejado | nota inicial + grau | interativo; faixa completa; primeira nota marcada | Ouvir e cantar; marcar feito; próximo |
 | `count-in` | esmaecida, com disco 3‑2‑1 | “Entra em Dó2” + grau | “Prepare-se” | Parar (neutro) |
-| `playing` | nota ativa em âmbar, próxima tracejada | nota atual + grau | tecla ativa em âmbar, próxima em âmbar suave | Parar |
-| passagem | próxima volta já posicionada; primeira nota tracejada | “Respire” + próxima nota | próxima tecla em destaque | Parar |
+| `playing` | nota ativa em âmbar, próxima tracejada; auto-slide da volta | nota atual + grau | tecla ativa em âmbar, próxima em âmbar suave; auto-follow | Parar |
+| passagem | desliza para a próxima volta; primeira nota tracejada | “Respire” + próxima nota | próxima tecla em destaque | Parar |
 | `interrupted` | última volta | “Pausado” | interativo | Recomeçar |
 | `ended` | última volta | “Muito bem!” | interativo | Próximo/Concluir lição (âmbar); Repetir; Feito |
 
 - O **som/exercício** definido pelo professor (ex.: “brrr”, “contagem”) aparece
   como subtítulo do título quando acrescenta informação; quando é só repetição do
   título, fica oculto para não duplicar.
+- A **partitura** é uma faixa horizontal com as voltas anterior, atual e próxima;
+  a atual fica centralizada (88% da largura) e as vizinhas aparecem parcialmente
+  nas bordas. Ao mudar de volta, a faixa desliza suavemente. O aluno também pode
+  arrastar/rolar a faixa horizontalmente quando quiser espiar outra volta.
 - A faixa de voltas (até 24 voltas) usa um segmento por volta: verde para
   concluídas, âmbar para a atual, creme para as próximas. Acima de 24 voltas,
   vira uma barra contínua. A legenda mostra “volta X de Y” e “nota N de M” (ou
@@ -43,6 +47,11 @@
 - A linha de apoio abaixo dos chips guarda só o que não está em outro lugar:
   duração aproximada e, quando a lição usa bases diferentes da extensão cantada,
   a faixa de bases. Contagem de notas e de voltas já está no padrão e na faixa.
+- O **piano** mostra a faixa C..C que cobre a extensão do exercício, com uma
+  janela deslizante de ~8 a 17 teclas, conforme a largura. Durante a execução, ele rola suavemente apenas
+  quando a nota atual chega perto da borda; fora da execução, o aluno pode rolar
+  com dois dedos (touchpad) ou arrastar com o dedo. O convite “deslize” só
+  aparece quando a faixa realmente transborda.
 - No fim do áudio, o exercício é **marcado como feito automaticamente** (o aluno
   ainda pode desmarcar em “Feito”). Isso mantém a visão geral coerente com o que
   acabou de ser cantado e simplifica o próximo passo.
@@ -55,11 +64,12 @@
 |---|---|---|
 | troca de tela | fade de 200 ms (160 ms ao voltar) | `.screen-swap` |
 | troca de exercício | fade + entrada do conteúdo | chave por exercício |
-| troca de volta | a pauta entra suave (240 ms) | `.staff-volta` |
-| troca de nota | o nome da nota sobe 5 px (190 ms) | `.now-name` |
+| troca de volta | a partitura desliza para centrar a volta | `.staff-scroll` |
+| troca de nota | o nome da nota faz um fade curto (190 ms) | `.now-name` |
 | nota ativa | halo âmbar com `transform-box: fill-box` | `.staff-note-halo` |
 | contagem | disco entra, número dá um pulo; anel pulsa | `.count-in-*` |
 | progresso | segmento atual fica âmbar; concluídos viram verde | `.volta-seg` |
+| piano | auto-follow só quando a tecla se aproxima da borda | `.piano-scroll` |
 | conclusão | check com pop; CTA âmbar | `.row-number`, `.now-check` |
 
 Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
@@ -71,19 +81,23 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
 - **560–699 px:** uma coluna com os mesmos componentes; o conteúdo respira.
 - **≥ 700 px (retrato estreito):** pauta, transporte e piano empilhados, com
   largura limitada (640/620 px) para não esticar a pauta.
-- **≥ 700 px (paisagem) e ≥ 900 px:** pauta e piano lado a lado; a nota atual e a
-  faixa de voltas formam uma linha de transporte abaixo, antes do rodapé fixo.
+- **≥ 900 px (paisagem):** pauta e piano lado a lado, até 1180 px de largura;
+  a nota atual e a faixa de voltas formam uma linha de transporte abaixo, antes
+  do rodapé fixo. A partitura ganha espaço e as teclas do piano ficam com pan
+  horizontal.
 - O `main` da prática reserva espaço para o rodapé fixo; o editor reserva espaço
   para a barra fixa de link. Nenhum controle fica atrás das barras.
 
 ## Acessibilidade
 
 - Alvos de toque principais ≥ 44×44 px; as teclas brancas do piano ficam em
-  ~37–44 px de largura e as pretas são mais estreitas (representação de um
+  ~34–44 px de largura e as pretas são mais estreitas (representação de um
   teclado real; a navegação por setas do grupo cobre o teclado).
 - O teclado do piano usa **tabindex móvel**: um único ponto de tabulação; setas
   navegam entre as teclas, Home/End vão aos extremos.
-- A partitura tem `role="img"` com título/descrição; o progresso é um
+- A partitura tem `role="img"` com título/descrição; as voltas vizinhas são
+  `aria-hidden` e a atual é a imagem principal. O piano não interativo expõe um
+  resumo (“nota atual / próxima”) como `role="img"`. O progresso é um
   `progressbar` com labels; a região `aria-live` anuncia abertura, passagem e
   conclusão.
 - Contraste mínimo 4,5:1 nos textos pequenos. O âmbar usa tinta escura
@@ -96,5 +110,8 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
   pelo botão da esquerda. Sincronizar histórico com a tela de prática é uma
   evolução possível (ex.: rota por exercício).
 - O volume ainda não é persistido entre recarregamentos.
+- As voltas vizinhas aparecem como recortes nas bordas; o conteúdo completo
+  aparece ao deslizar. Se a leitura precisar de mais contexto, a faixa pode
+  ganhar uma miniatura dedicada no futuro.
 - A lição vazia tem estado próprio, mas links válidos sempre têm ao menos um
   exercício (o schema v1 exige).

@@ -23,8 +23,9 @@
 - O acorde/piano que ele pede **não existe** no exemplo cantado: ele imita
   "tchan, tchan" e fala em "acordes" no plural. A implementação agora oferece um
   ataque sustentado na base da próxima volta e **dois ataques** que fazem a
-  transição da base anterior para a próxima; a demo usa dois, mas o voicing ainda
-  é uma aproximação, não uma transcrição.
+  transição da base anterior para a próxima, com o segundo durando o dobro do
+  primeiro; a demo usa dois, mas o voicing ainda é uma aproximação, não uma
+  transcrição.
 - Em 22.04, a nota longa dura **~1,0 s**, contra ~0,2–0,4 s das vizinhas; o
   exemplo é livre, sem pulso estável. A vogal/sílaba é ambígua ("tchau"/"pam"),
   com formantes de vogal posterior arredondada; **não** há evidência de "vogal U".
@@ -85,8 +86,8 @@
   e a duração não são especificados.
 - "Tchan, tchan" sugere **dois ataques**, não um único acorde sustentado. O app
   agora toca uma tríade maior com oitava: um ataque na base da próxima volta ou
-  dois ataques, primeiro na base da volta que termina e depois na da próxima
-  (`voltaGapChordHits`); a demo usa dois. O voicing e o número de ataques ainda
+  dois ataques, primeiro na base da volta que termina e depois na da próxima,
+  com o segundo durando o dobro (`voltaGapChordHits`); a demo usa dois. O voicing e o número de ataques ainda
   precisam de confirmação do Bruno.
 
 ### Pausas

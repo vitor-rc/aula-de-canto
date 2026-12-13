@@ -201,7 +201,7 @@ tocar no scheduler — mais um motivo para mantê-los desacoplados desde já.
         ├── domain/            ← tipos Lesson/Block + schema v1 + encode/decode URL
         ├── audio/             ← expandPattern, PianoSampler, AudioScheduler, fallback synth
         ├── content/           ← catálogo de exercícios de texto (exerciseId → texto)
-        └── ui/                ← páginas + musicVisual + components/PianoKeyboard/VocalizeStaff
+        └── ui/                ← páginas + musicVisual + components (piano, pauta e strip de voltas)
 ```
 
 Rotas por hash, sem lib de roteador no MVP (são 2–3): `#/` (início/preparo),

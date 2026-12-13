@@ -68,7 +68,8 @@ aluno não tem tempo de respirar entre uma transposição e a seguinte. O app ad
 1/2/3/4 tempos, desligar o acorde ou usar **dois ataques**
 (`voltaGapChordHits=2`, o “tchan, tchan” imitado pelo Bruno). Com um ataque, a
 passagem sustenta a tríade da base da próxima volta; com dois, toca a base da
-volta que termina e depois a da próxima. Progressões/cadências mais elaboradas
+volta que termina e depois a da próxima, com o segundo ataque durando o dobro
+do primeiro. Progressões/cadências mais elaboradas
 ficam para quando a necessidade aparecer.
 
 ## Limites

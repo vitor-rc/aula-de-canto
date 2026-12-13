@@ -28,7 +28,8 @@ gatilho concreto (doc 02).
 MVP implementado: editor do professor (`#/criar`), player do aluno via link
 (`#/a/…`) com visão geral e prática focada (partitura/piano + faixa de voltas),
 padrão de 7↓ a 12ª, duração por nota, respiração/acorde entre voltas (um ou dois
-ataques), marcação automática de exercício concluído e motor de vocalize com testes.
+ataques, o segundo com o dobro da duração), marcação automática de exercício
+concluído e motor de vocalize com testes.
 Como rodar/testar: [app/README.md](app/README.md).
 
 ## Publicação

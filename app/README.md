@@ -2,7 +2,8 @@
 
 Web app estático (Vite + React + TS): o professor monta a lição com padrões de
 vocalize (de 7↓ a 12ª), extensão sonora ou das bases, BPM, duração por nota,
-respiração entre voltas (pausa e/ou acorde com um ou dois ataques) e count-in
+respiração entre voltas (pausa e/ou acorde com um ou dois ataques, o segundo
+com o dobro da duração) e count-in
 (3-2-1 nos exercícios novos),
 e gera um link; o aluno abre o link (sem cadastro) e canta junto com o áudio-guia
 WebAudio — piano amostrado local com fallback sintetizado. Exercícios de texto
@@ -17,23 +18,25 @@ em `public/audio/piano/`; fonte, licença e subconjunto em
 
 A rota `#/a/<payload>` tem duas telas no mesmo link: visão geral da lição
 (progresso segmentado, CTA “Continuar” para o próximo exercício e lista compacta
-na ordem da lição) e prática focada (partitura SVG de um ciclo com a figura de
-cada duração, faixa de voltas, nota atual, piano de uma oitava com auto-follow,
-count-in 3-2-1, cartão “Respire” na passagem entre voltas e rodapé fixo). Práticas
-de texto mostram categoria, instrução, passos e aviso, sem piano.
+na ordem da lição) e prática focada (partitura SVG deslizante com as voltas
+anterior, atual e próxima, faixa de voltas, nota atual, piano deslizante com
+auto-follow e pan horizontal, count-in 3-2-1, cartão “Respire” na passagem entre
+voltas e rodapé fixo). Práticas de texto mostram categoria, instrução, passos e
+aviso, sem piano.
 
 O foco é continuidade: a abertura da prática e a troca de exercício têm uma
 transição curta; o cartão de nota, a partitura e a faixa de voltas acompanham a
-nota/volta atual; no fim, o exercício é marcado como feito automaticamente e o
-rodapé passa a oferecer o próximo exercício (ou “Concluir lição”), com “Repetir”
-ao lado. O editor do professor tem uma barra fixa com o link pronto, contagem de
+nota/volta atual; a partitura desliza para centrar a volta e o piano acompanha a
+nota com scroll suave. No fim, o exercício é marcado como feito automaticamente
+e o rodapé passa a oferecer o próximo exercício (ou “Concluir lição”), com
+“Repetir” ao lado. O editor do professor tem uma barra fixa com o link pronto, contagem de
 exercícios e avisos de endereço local/URL longa. Tudo respeita
 `prefers-reduced-motion`.
 
 As claves de sol e fá são paths SVG de domínio público do Wikimedia Commons —
 atribuição em `public/NOTICE.txt`. A interface usa tokens creme/verde/âmbar,
 tipografia serif do sistema nos títulos e alvos de toque principais com pelo
-menos 44 px.
+menos 44 px (as teclas do piano têm largura própria e podem ser deslizadas).
 
 ## Rodar
 
@@ -61,6 +64,6 @@ src/audio/    expandPattern/linha do tempo (puro), piano amostrado + fallback, s
 public/audio/piano/  14 samples MP + NOTICE (domínio público)
 src/content/  catálogo de exercícios de texto (exerciseId) + lição de exemplo
 src/ui/       Player (visão geral + prática), Editor, musicVisual
-src/ui/components/  PianoKeyboard, VocalizeStaff e ícones SVG inline
+src/ui/components/  PianoKeyboard, VocalizeStaff, VocalizeStaffStrip e ícones SVG inline
 public/NOTICE.txt   atribuição das claves de sol e fá (Wikimedia, PD)
 ```
