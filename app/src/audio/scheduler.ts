@@ -10,6 +10,7 @@ import {
 import {
   BREATH_CHORD_GAIN,
   buildPlaybackPlan,
+  gapHitWindows,
   midiToFreq,
   noteDurationSeconds,
   type PlaybackPlan,
@@ -274,13 +275,13 @@ export class VocalizePlayer {
               }
             } else {
               if (event.chords.length > 0) {
-                const hits = event.chords.length;
-                const hitSpan = duration / hits;
-                // Um ataque sustenta a base da próxima volta; dois fazem
-                // a transição base da volta que termina → base da próxima.
-                const hitDuration = hitSpan * (hits === 1 ? 0.92 : 0.78);
-                for (let hit = 0; hit < hits; hit++) {
-                  const hitAt = at + hit * hitSpan;
+                const windows = gapHitWindows(event.beats, event.chords.length);
+                // Um ataque sustenta a próxima base; dois fazem a transição
+                // anterior → próxima, com o segundo durando o dobro do primeiro.
+                for (let hit = 0; hit < windows.length; hit++) {
+                  const window = windows[hit];
+                  const hitAt = at + window.offsetBeats * beatDuration;
+                  const hitDuration = window.durationBeats * beatDuration;
                   for (const midi of event.chords[hit] ?? []) {
                     const playedByPiano =
                       engine === 'piano' && this.piano?.start(midi, hitAt, hitDuration, BREATH_CHORD_GAIN);

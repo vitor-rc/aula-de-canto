@@ -29,9 +29,10 @@ class FakeOscillator extends FakeNode {
   frequency = new FakeParam();
   onended: (() => void) | null = null;
   starts: number[] = [];
+  stopTimes: number[] = [];
   stops = 0;
   start(at: number) { this.starts.push(at); }
-  stop() { this.stops++; }
+  stop(at?: number) { this.stops++; if (at !== undefined) this.stopTimes.push(at); }
 }
 class FakeBufferSource extends FakeNode {
   buffer: FakeAudioBuffer | null = null;
@@ -157,6 +158,8 @@ function step(seconds: number) {
     vi.advanceTimersByTime(25);
   }
 }
+
+const hasMidi = (freqs: number[], midi: number) => freqs.some((freq) => Math.abs(freq - midiToFreq(midi)) < 1e-9);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -707,7 +710,7 @@ describe('VocalizePlayer', () => {
     expect(ctx().oscillators).toHaveLength(20); // 6 notas + 4 do acorde, fundamental + harmônico
   });
 
-  it('toca o acorde em dois ataques na passagem', () => {
+  it('toca o acorde em dois ataques, com o segundo durando o dobro', () => {
     const player = new VocalizePlayer();
     let gaps = 0;
     const plan = buildPlaybackPlan({
@@ -721,20 +724,32 @@ describe('VocalizePlayer', () => {
     player.playPlan(plan, 60, { onGap: () => { gaps++; } });
     step(7);
     expect(gaps).toBe(1);
-    const starts = [...new Set(ctx().oscillators.map((osc) => osc.starts[0]))].sort((a, b) => a - b);
-    expect(starts).toEqual([0.06, 1.06, 2.06, 3.06, 4.06, 5.06]);
     expect(ctx().oscillators).toHaveLength(24); // 4 notas + 8 notas de acorde, fundamental + harmônico
 
-    const frequenciesAt = (at: number) => ctx().oscillators
-      .filter((osc) => osc.starts[0] === at)
-      .map((osc) => osc.frequency.value);
-    const hasMidi = (freqs: number[], midi: number) => freqs.some((freq) => Math.abs(freq - midiToFreq(midi)) < 1e-9);
-    const first = frequenciesAt(2.06);
-    const second = frequenciesAt(3.06);
+    const byStart = new Map<number, number[]>();
+    for (const osc of ctx().oscillators) {
+      const key = Math.round(osc.starts[0] * 1000) / 1000;
+      if (!byStart.has(key)) byStart.set(key, []);
+      byStart.get(key)!.push(osc.frequency.value);
+    }
+    const chordGroups = [...byStart.entries()]
+      .filter(([, freqs]) => freqs.length === 8)
+      .sort(([a], [b]) => a - b);
+    expect(chordGroups).toHaveLength(2);
+    const [[firstStart, first], [secondStart, second]] = chordGroups;
+    expect(firstStart).toBeCloseTo(2.06, 3);
+    expect(secondStart - firstStart).toBeCloseTo(2 / 3, 3);
     expect(hasMidi(first, 60)).toBe(true); // base da volta anterior
     expect(hasMidi(first, 61)).toBe(false);
     expect(hasMidi(second, 61)).toBe(true); // base da próxima volta
     expect(hasMidi(second, 60)).toBe(false);
+
+    const durationAt = (start: number) => {
+      const osc = ctx().oscillators.find((item) => Math.abs(item.starts[0] - start) < 1e-3);
+      if (!osc?.stopTimes.length) throw new Error('oscilador sem stop');
+      return osc.stopTimes[0] - osc.starts[0] - 0.05;
+    };
+    expect(durationAt(secondStart) / durationAt(firstStart)).toBeCloseTo(2, 3);
   });
 
   it('ordena count-in, notas, passagem e fim na mesma execução', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  breathChordMidis, buildPlaybackPlan, expandBlockPlan, expandPattern, getBaseRange, getNoteBeats,
+  breathChordMidis, buildPlaybackPlan, expandBlockPlan, expandPattern, gapHitWindows, getBaseRange, getNoteBeats,
   getSoundingRange, midiToFreq, noteDurationSeconds, planDurationSeconds, totalDurationSeconds,
 } from './vocalize';
 
@@ -74,6 +74,17 @@ describe('expandPattern', () => {
       stepSemitones: 12, direction: 'asc',
     });
     expect(notes).toEqual([60, 61, 75]);
+  });
+});
+
+describe('gapHitWindows', () => {
+  it('faz o segundo ataque durar o dobro do primeiro', () => {
+    const [first, second] = gapHitWindows(2, 2);
+    expect(first.offsetBeats).toBe(0);
+    expect(second.offsetBeats).toBeCloseTo(2 / 3, 6);
+    expect(second.durationBeats / first.durationBeats).toBeCloseTo(2, 6);
+    expect(gapHitWindows(2, 1)).toEqual([{ offsetBeats: 0, durationBeats: 1.84 }]);
+    expect(gapHitWindows(0, 2)).toEqual([]);
   });
 });
 

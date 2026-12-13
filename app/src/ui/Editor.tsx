@@ -698,7 +698,7 @@ export function VocalizeEditor({
             <option value="two">Dois ataques (tchan, tchan)</option>
           </select>
           <small className="muted">
-            Um ataque sustenta a base da próxima volta; dois fazem a transição da base anterior para a próxima (o “tchan, tchan” cantarolado pelo Bruno).
+            Um ataque sustenta a base da próxima volta; dois fazem a transição da base anterior para a próxima, com o segundo durando o dobro do primeiro (o “tchan, tchan” cantarolado pelo Bruno).
           </small>
         </label>
       </div>

@@ -119,6 +119,29 @@ export interface PlaybackNoteEvent {
   volta: number; // 1-based
 }
 
+export interface GapHitWindow {
+  /** Deslocamento em tempos desde o início da passagem. */
+  offsetBeats: number;
+  /** Duração audível do ataque, em tempos. */
+  durationBeats: number;
+}
+
+/**
+ * Janelas dos ataques de acorde na passagem. Com dois ataques, o primeiro
+ * ocupa 1/3 da passagem e o segundo 2/3 — o segundo dura o dobro do primeiro.
+ */
+export function gapHitWindows(gapBeats: number, hits: number): GapHitWindow[] {
+  if (!(gapBeats > 0)) return [];
+  if (hits === 2) {
+    const firstSpan = gapBeats / 3;
+    return [
+      { offsetBeats: 0, durationBeats: firstSpan * 0.9 },
+      { offsetBeats: firstSpan, durationBeats: firstSpan * 2 * 0.9 },
+    ];
+  }
+  return [{ offsetBeats: 0, durationBeats: gapBeats * 0.92 }];
+}
+
 export interface PlaybackGapEvent {
   kind: 'gap';
   beats: number;
