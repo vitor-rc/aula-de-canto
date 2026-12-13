@@ -1,7 +1,11 @@
 // Tipos e codec da lição (LessonJSON v1).
 // A lição inteira viaja na URL: base64url(UTF-8(JSON)). Ver docs/02-arquitetura-stack.md.
 
-import { expandPattern, type RangeMode } from '../audio/vocalize';
+import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
+import {
+  MAX_NOTE_BEATS, MAX_PATTERN_OFFSET, MIN_NOTE_BEATS,
+  expandPattern, type RangeMode,
+} from '../audio/vocalize';
 
 export type Direction = 'asc' | 'asc-desc';
 export type { RangeMode } from '../audio/vocalize';
@@ -18,14 +22,22 @@ export interface VocalizeBlock {
   type: 'vocalize';
   id: string;
   title: string;
-  exercise?: string; // ex.: "vibração de lábios", vogal "U"
+  exercise?: string; // ex.: "vibração de lábios (brrr)", "contagem"
   pattern: number[]; // offsets em semitons a partir da nota-base da volta
   lowMidi: number;
   highMidi: number;
   rangeMode: RangeMode; // 'base': limites das bases; 'sounding': limites absolutos cantados
   stepSemitones: number; // default 1 (cromático)
   bpm: number;
-  beatsPerNote: number;
+  beatsPerNote: number; // duração padrão de cada nota, em tempos
+  /** Duração por nota do padrão (paralelo a `pattern`); ausente = beatsPerNote em todas. */
+  noteBeats?: number[];
+  /** Respiração entre voltas em tempos; ausente = 0 (links antigos emendam). */
+  voltaGapBeats?: number;
+  /** Acorde de referência na passagem; ausente = false (links antigos). */
+  voltaGapChord?: boolean;
+  /** Ataques do acorde: 1 = sustentado (default/legado), 2 = "tchan, tchan". */
+  voltaGapChordHits?: 1 | 2;
   countInBeats: number; // cliques de preparação; novos=3, links antigos sem o campo usam 0
   direction: Direction;
 }
@@ -42,6 +54,8 @@ export interface Lesson {
 export const URL_CHAR_BUDGET = 1800; // orçamento confortável para mensageiros/navegadores
 /** Default pedagógico para exercícios novos; links antigos sem campo continuam em 0. */
 export const DEFAULT_COUNT_IN_BEATS = 3;
+/** Respiração entre voltas em exercícios novos; links antigos sem campo emendam (0). */
+export const DEFAULT_VOLTA_GAP_BEATS = 2;
 
 export interface Preset {
   id: string;
@@ -60,16 +74,53 @@ export const PRESETS: Preset[] = [
   { id: 'tonica', name: 'Só a tônica (1 · 1 · 1 · 1)', degrees: '1·1·1·1', offsets: [0, 0, 0, 0] },
 ];
 
-/** Graus da escala maior (semiton) usados pelo editor de padrão. */
-export const MAJOR_OFFSETS = [0, 2, 4, 5, 7, 9, 11, 12];
+export interface DegreeOption {
+  offset: number; // semitons a partir da base da volta
+  label: string; // como o professor pensa (7↓, 1, 9…)
+}
+
+/**
+ * Graus da escala maior abaixo da base. "Sétima embaixo" pode ser o 7º grau
+ * abaixo (7↓, −1st) ou uma sétima de intervalo (2↓, −10st, a segunda da oitava
+ * abaixo).
+ */
+export const LOWER_DEGREE_OPTIONS: DegreeOption[] = [
+  { offset: -1, label: '7↓' },
+  { offset: -3, label: '6↓' },
+  { offset: -5, label: '5↓' },
+  { offset: -7, label: '4↓' },
+  { offset: -8, label: '3↓' },
+  { offset: -10, label: '2↓' },
+  { offset: -12, label: '1↓' },
+];
+
+/** Base, oitava e extensões imediatas: 9ª (+14) e até 12ª (+19). */
+export const UPPER_DEGREE_OPTIONS: DegreeOption[] = [
+  { offset: 0, label: '1' },
+  { offset: 2, label: '2' },
+  { offset: 4, label: '3' },
+  { offset: 5, label: '4' },
+  { offset: 7, label: '5' },
+  { offset: 9, label: '6' },
+  { offset: 11, label: '7' },
+  { offset: 12, label: '8' },
+  { offset: 14, label: '9' },
+  { offset: 16, label: '10' },
+  { offset: 17, label: '11' },
+  { offset: 19, label: '12' },
+];
+
+export const DEGREE_OPTIONS: DegreeOption[] = [...LOWER_DEGREE_OPTIONS, ...UPPER_DEGREE_OPTIONS];
+
+const DEGREE_LABEL_BY_OFFSET = new Map(DEGREE_OPTIONS.map((degree) => [degree.offset, degree.label]));
+
+/** Rótulo de um offset: grau nomeado ou semitons quando fora da escala maior. */
+export function degreeLabel(offset: number): string {
+  return DEGREE_LABEL_BY_OFFSET.get(offset) ?? `${offset > 0 ? '+' : ''}${offset}st`;
+}
 
 export function patternLabel(offsets: number[]): string {
-  return offsets
-    .map((o) => {
-      const i = MAJOR_OFFSETS.indexOf(o);
-      return i >= 0 ? String(i + 1) : `${o > 0 ? '+' : ''}${o}st`;
-    })
-    .join(' · ');
+  return offsets.map(degreeLabel).join(' · ');
 }
 
 const NOTE_NAMES_BR = ['Dó', 'Dó#', 'Ré', 'Ré#', 'Mi', 'Fá', 'Fá#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
@@ -114,6 +165,22 @@ export function validateLesson(input: unknown): Lesson {
   return lesson;
 }
 
+function validateNoteBeats(value: unknown, patternLength: number, blockIndex: number): number[] {
+  if (!Array.isArray(value) || value.length !== patternLength) {
+    throw new Error(
+      `Vocalize ${blockIndex + 1} inválido: noteBeats precisa ter uma duração para cada nota do padrão (${patternLength}).`,
+    );
+  }
+  if (!value.every((n) => (
+    typeof n === 'number' && Number.isFinite(n) && n >= MIN_NOTE_BEATS && n <= MAX_NOTE_BEATS
+  ))) {
+    throw new Error(
+      `Vocalize ${blockIndex + 1} inválido: duração de nota fora do intervalo ${MIN_NOTE_BEATS}–${MAX_NOTE_BEATS} tempos.`,
+    );
+  }
+  return value as number[];
+}
+
 function validateBlock(b: unknown, i: number): Block {
   if (!isRecord(b)) throw new Error(`Exercício ${i + 1} inválido.`);
   const id = typeof b.id === 'string' && b.id !== '' ? b.id : `b${i}`;
@@ -132,8 +199,14 @@ function validateBlock(b: unknown, i: number): Block {
     const pattern = b.pattern;
     if (
       !Array.isArray(pattern) || pattern.length < 2 || pattern.length > 16 ||
-      !pattern.every((n) => Number.isInteger(n) && (n as number) >= -12 && (n as number) <= 12)
-    ) throw new Error(`Vocalize ${i + 1} inválido: padrão fora do permitido (2–16 notas).`);
+      !pattern.every((n) => (
+        Number.isInteger(n) && (n as number) >= -MAX_PATTERN_OFFSET && (n as number) <= MAX_PATTERN_OFFSET
+      ))
+    ) {
+      throw new Error(
+        `Vocalize ${i + 1} inválido: padrão fora do permitido (2–16 notas, −${MAX_PATTERN_OFFSET} a +${MAX_PATTERN_OFFSET} semitons).`,
+      );
+    }
     const num = (key: string, min: number, max: number) => {
       const v = b[key];
       if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
@@ -152,6 +225,17 @@ function validateBlock(b: unknown, i: number): Block {
       throw new Error(`Vocalize ${i + 1} inválido: tipo de extensão desconhecido.`);
     }
     const rangeMode: RangeMode = b.rangeMode ?? 'base';
+    const beatsPerNote = num('beatsPerNote', MIN_NOTE_BEATS, MAX_NOTE_BEATS);
+    const noteBeats = b.noteBeats === undefined
+      ? undefined
+      : validateNoteBeats(b.noteBeats, pattern.length, i);
+    const voltaGapBeats = b.voltaGapBeats === undefined ? 0 : num('voltaGapBeats', 0, 8);
+    if (b.voltaGapChord !== undefined && typeof b.voltaGapChord !== 'boolean') {
+      throw new Error(`Vocalize ${i + 1} inválido: voltaGapChord deve ser verdadeiro ou falso.`);
+    }
+    if (b.voltaGapChordHits !== undefined && b.voltaGapChordHits !== 1 && b.voltaGapChordHits !== 2) {
+      throw new Error(`Vocalize ${i + 1} inválido: voltaGapChordHits deve ser 1 ou 2.`);
+    }
     const block: VocalizeBlock = {
       type: 'vocalize',
       id,
@@ -162,11 +246,19 @@ function validateBlock(b: unknown, i: number): Block {
       rangeMode,
       stepSemitones: Math.round(num('stepSemitones', 1, 4)),
       bpm: Math.round(num('bpm', 30, 240)),
-      beatsPerNote: num('beatsPerNote', 0.5, 4),
+      beatsPerNote,
       // Ausente = 0 para preservar links legados; exercícios novos usam 3 no editor.
       countInBeats: b.countInBeats === undefined ? 0 : Math.round(num('countInBeats', 0, 8)),
       direction,
     };
+    if (noteBeats && !noteBeats.every((beats) => beats === beatsPerNote)) block.noteBeats = noteBeats;
+    // Campos ausentes continuam ausentes para que o round-trip de links antigos
+    // não ganhe ruído; defaults legados (0/false) valem na leitura.
+    if (voltaGapBeats > 0) block.voltaGapBeats = voltaGapBeats;
+    if (voltaGapBeats > 0 && b.voltaGapChord === true) {
+      block.voltaGapChord = true;
+      if (b.voltaGapChordHits === 2) block.voltaGapChordHits = 2;
+    }
     if (typeof b.exercise === 'string' && b.exercise !== '') block.exercise = b.exercise;
     // Rejeita na origem o que expandPattern recusaria ao tocar (ex.: > MAX_NOTES):
     try {
@@ -179,16 +271,17 @@ function validateBlock(b: unknown, i: number): Block {
   throw new Error(`Exercício ${i + 1} tem tipo desconhecido.`);
 }
 
-export function encodeLesson(lesson: Lesson): string {
-  const valid = validateLesson(lesson);
-  const bytes = new TextEncoder().encode(JSON.stringify(valid));
+/** Prefixo de payload comprimido; links antigos começam com o JSON em base64. */
+const COMPRESSED_PREFIX = 'z';
+
+function bytesToBase64Url(bytes: Uint8Array): string {
   let bin = '';
   for (const byte of bytes) bin += String.fromCharCode(byte);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function decodeLesson(payload: string): Lesson {
-  const cleaned = payload.trim().replace(/-/g, '+').replace(/_/g, '/');
+function base64UrlToBytes(payload: string): Uint8Array {
+  const cleaned = payload.replace(/-/g, '+').replace(/_/g, '/');
   const padded = cleaned + '='.repeat((4 - (cleaned.length % 4)) % 4);
   let bin: string;
   try {
@@ -196,10 +289,29 @@ export function decodeLesson(payload: string): Lesson {
   } catch {
     throw new Error('Link inválido ou cortado. Copie o link inteiro e tente de novo.');
   }
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+export function encodeLesson(lesson: Lesson): string {
+  const valid = validateLesson(lesson);
+  try {
+    const compressed = deflateSync(strToU8(JSON.stringify(valid)), { level: 9 });
+    return COMPRESSED_PREFIX + bytesToBase64Url(compressed);
+  } catch {
+    // Fflate é síncrono e determinístico; a falha só seria ambiente extremo.
+    throw new Error('Não foi possível gerar o link desta lição.');
+  }
+}
+
+export function decodeLesson(payload: string): Lesson {
+  const trimmed = payload.trim();
+  const compressed = trimmed.startsWith(COMPRESSED_PREFIX);
+  const data = compressed ? trimmed.slice(COMPRESSED_PREFIX.length) : trimmed;
+  let bytes = base64UrlToBytes(data);
   let json: unknown;
   try {
-    json = JSON.parse(new TextDecoder().decode(bytes));
+    if (compressed) bytes = inflateSync(bytes);
+    json = JSON.parse(compressed ? strFromU8(bytes) : new TextDecoder().decode(bytes));
   } catch {
     throw new Error('Link inválido ou cortado. Copie o link inteiro e tente de novo.');
   }
@@ -260,23 +372,40 @@ export function salvageLesson(input: unknown): Lesson {
     if (raw.type === 'vocalize') {
       const pattern = (Array.isArray(raw.pattern) ? raw.pattern : [])
         .filter((n): n is number => typeof n === 'number' && Number.isInteger(n))
-        .map((n) => Math.min(12, Math.max(-12, n)));
+        .map((n) => Math.min(MAX_PATTERN_OFFSET, Math.max(-MAX_PATTERN_OFFSET, n)));
+      const safePattern = pattern.length > 0 ? pattern : [0];
       let lowMidi = Math.round(clampNum(raw.lowMidi, 24, 95, 48));
       let highMidi = Math.round(clampNum(raw.highMidi, 25, 96, 60));
       if (highMidi <= lowMidi) { highMidi = lowMidi + 1; if (highMidi > 96) { highMidi = 96; lowMidi = 95; } }
-      blocks.push({
+      const beatsPerNote = clampNum(raw.beatsPerNote, MIN_NOTE_BEATS, MAX_NOTE_BEATS, 1);
+      const block: VocalizeBlock = {
         type: 'vocalize', id,
         title: typeof raw.title === 'string' && raw.title.trim() !== '' ? raw.title : 'Vocalize',
         exercise: typeof raw.exercise === 'string' ? raw.exercise : undefined,
-        pattern: pattern.length > 0 ? pattern : [0],
+        pattern: safePattern,
         lowMidi, highMidi,
         rangeMode: raw.rangeMode === 'sounding' ? 'sounding' : 'base',
         stepSemitones: Math.round(clampNum(raw.stepSemitones, 1, 4, 1)),
         bpm: Math.round(clampNum(raw.bpm, 30, 240, 72)),
-        beatsPerNote: clampNum(raw.beatsPerNote, 0.5, 4, 1),
+        beatsPerNote,
         countInBeats: Math.round(clampNum(raw.countInBeats, 0, 8, 0)),
         direction: raw.direction === 'asc' ? 'asc' : 'asc-desc',
-      });
+      };
+      const rawNoteBeats = raw.noteBeats;
+      if (Array.isArray(rawNoteBeats)) {
+        block.noteBeats = safePattern.map((_, index) => (
+          clampNum(rawNoteBeats[index], MIN_NOTE_BEATS, MAX_NOTE_BEATS, beatsPerNote)
+        ));
+      }
+      const voltaGapBeats = clampNum(raw.voltaGapBeats, 0, 8, 0);
+      if (voltaGapBeats > 0) {
+        block.voltaGapBeats = voltaGapBeats;
+        if (raw.voltaGapChord === true) {
+          block.voltaGapChord = true;
+          if (raw.voltaGapChordHits === 2) block.voltaGapChordHits = 2;
+        }
+      }
+      blocks.push(block);
     }
   });
   const lesson: Lesson = {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_LESSON } from '../content/demo';
 import {
-  DEFAULT_COUNT_IN_BEATS, decodeLesson, encodeLesson, extractPayload, formatNoteBR,
-  salvageLesson, validateLesson, type Lesson,
+  DEFAULT_COUNT_IN_BEATS, URL_CHAR_BUDGET, decodeLesson, encodeLesson, extractPayload, formatNoteBR,
+  patternLabel, salvageLesson, validateLesson, type Lesson,
 } from './lesson';
 
 const lesson: Lesson = {
@@ -22,8 +22,26 @@ const lesson: Lesson = {
 describe('encode/decode', () => {
   it('round-trip preserva unicode (acentos) e conteúdo', () => {
     const payload = encodeLesson(lesson);
+    expect(payload.startsWith('z')).toBe(true);
     expect(payload).not.toMatch(/[+/=]/);
     expect(decodeLesson(payload)).toEqual(lesson);
+  });
+
+  it('rejeita payload comprimido corrompido com a mensagem de link', () => {
+    const corrupted = `z${btoa('not-deflate').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    expect(() => decodeLesson(corrupted)).toThrow(/Link inválido ou cortado/);
+  });
+
+  it('comprime o payload e mantém o decoder legado sem prefixo', () => {
+    const compressed = encodeLesson(DEMO_LESSON);
+    const bytes = new TextEncoder().encode(JSON.stringify(DEMO_LESSON));
+    let bin = '';
+    for (const byte of bytes) bin += String.fromCharCode(byte);
+    const uncompressed = btoa(bin)
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(compressed.length).toBeLessThan(uncompressed.length);
+    expect(decodeLesson(compressed)).toEqual(validateLesson(DEMO_LESSON));
+    expect(decodeLesson(uncompressed)).toEqual(validateLesson(DEMO_LESSON));
   });
 
   it('aceita um link v1 arquivado sem rangeMode/countInBeats sem mudar seu comportamento', () => {
@@ -36,6 +54,65 @@ describe('encode/decode', () => {
     expect(vocalize.rangeMode).toBe('base');
     expect(vocalize.countInBeats).toBe(0);
     expect(vocalize.pattern).toEqual([0, 2, 4, 2, 0]);
+    expect(vocalize.noteBeats).toBeUndefined();
+    expect(vocalize.voltaGapBeats).toBeUndefined();
+    expect(vocalize.voltaGapChord).toBeUndefined();
+    expect(vocalize.voltaGapChordHits).toBeUndefined();
+  });
+
+  it('aceita nona, sétima abaixo, duração por nota e passagem entre voltas', () => {
+    const withFeatures = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const vocalize = withFeatures.blocks[1];
+    if (vocalize.type !== 'vocalize') throw new Error('esperava vocalize');
+    vocalize.pattern = [-1, 0, 14, 0];
+    vocalize.noteBeats = [1, 1, 2, 1];
+    vocalize.voltaGapBeats = 2;
+    vocalize.voltaGapChord = true;
+    vocalize.voltaGapChordHits = 2;
+    const decoded = validateLesson(withFeatures);
+    const decodedVocalize = decoded.blocks[1];
+    if (decodedVocalize.type !== 'vocalize') throw new Error('esperava vocalize');
+    expect(decodedVocalize.pattern).toEqual([-1, 0, 14, 0]);
+    expect(decodedVocalize.noteBeats).toEqual([1, 1, 2, 1]);
+    expect(decodedVocalize.voltaGapBeats).toBe(2);
+    expect(decodedVocalize.voltaGapChord).toBe(true);
+    expect(decodedVocalize.voltaGapChordHits).toBe(2);
+  });
+
+  it('descarta noteBeats redundante para não inflar o link', () => {
+    const redundant = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const block = redundant.blocks[1];
+    if (block.type !== 'vocalize') throw new Error('esperava vocalize');
+    block.noteBeats = [1, 1, 1, 1, 1]; // igual a beatsPerNote
+    const decoded = validateLesson(redundant);
+    const decodedBlock = decoded.blocks[1];
+    if (decodedBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    expect(decodedBlock.noteBeats).toBeUndefined();
+  });
+
+  it('rejeita noteBeats fora do padrão e passagem fora do limite', () => {
+    const short = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const shortBlock = short.blocks[1];
+    if (shortBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    shortBlock.noteBeats = [1, 2];
+    expect(() => validateLesson(short)).toThrow(/noteBeats/);
+    const long = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const longBlock = long.blocks[1];
+    if (longBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    longBlock.noteBeats = [1, 2, 9, 2, 1];
+    expect(() => validateLesson(long)).toThrow(/duração de nota/);
+    const gap = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const gapBlock = gap.blocks[1];
+    if (gapBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    gapBlock.voltaGapBeats = 9;
+    expect(() => validateLesson(gap)).toThrow(/voltaGapBeats/);
+    const hits = JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const hitsBlock = hits.blocks[1];
+    if (hitsBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    hitsBlock.voltaGapBeats = 2;
+    hitsBlock.voltaGapChord = true;
+    (hitsBlock as unknown as Record<string, unknown>).voltaGapChordHits = 3;
+    expect(() => validateLesson(hits)).toThrow(/voltaGapChordHits/);
   });
 
   it('novos exercícios usam count-in 3; links com 4 continuam 4', () => {
@@ -51,6 +128,27 @@ describe('encode/decode', () => {
     const decodedVocalize = decoded.blocks[1];
     if (decodedVocalize.type !== 'vocalize') throw new Error('esperava vocalize');
     expect(decodedVocalize.countInBeats).toBe(4);
+  });
+
+  it('demo cobre os padrões dos áudios e os recursos novos', () => {
+    const vocalizes = DEMO_LESSON.blocks.filter((block) => block.type === 'vocalize');
+    expect(vocalizes).toHaveLength(4);
+    expect(vocalizes.every((block) => block.type === 'vocalize' && block.bpm === 80)).toBe(true);
+    const patterns = vocalizes.map((block) => (block.type === 'vocalize' ? block.pattern : []));
+    expect(patterns).toEqual([
+      [0, 2, 4, 2, 0],
+      [0, 4, 7, 12, 4, 7, 4, 0],
+      [0, 4, 7, 4, 0],
+      [0, 4, 7, 12, 4, 7, 4, 0],
+    ]);
+    const longNote = vocalizes.find((block) => block.type === 'vocalize' && block.noteBeats);
+    if (!longNote || longNote.type !== 'vocalize') throw new Error('esperava nota longa');
+    expect(longNote.noteBeats).toContain(2);
+    expect(longNote.voltaGapBeats).toBe(1);
+    expect(vocalizes.every((block) => block.type === 'vocalize' && block.voltaGapChordHits === 2)).toBe(true);
+    expect(vocalizes.some((block) => block.type === 'vocalize' && block.exercise?.includes('vogal U'))).toBe(false);
+    const demoUrl = `https://app.example/#/a/${encodeLesson(DEMO_LESSON)}`;
+    expect(demoUrl.length).toBeLessThan(URL_CHAR_BUDGET);
   });
 
   it('rejeita payload cortado com mensagem legível', () => {
@@ -90,7 +188,11 @@ describe('encode/decode', () => {
     const salvaged = salvageLesson({
       title: '', student: 'Ana',
       blocks: [
-        { type: 'vocalize', id: 'x', title: '', pattern: [0], lowMidi: 60, highMidi: 48, bpm: 9999, stepSemitones: 0, beatsPerNote: 9, direction: 'xyz' },
+        {
+          type: 'vocalize', id: 'x', title: '', pattern: [0], lowMidi: 60, highMidi: 48,
+          bpm: 9999, stepSemitones: 0, beatsPerNote: 9, noteBeats: [2],
+          voltaGapBeats: 3, voltaGapChord: true, voltaGapChordHits: 2, direction: 'xyz',
+        },
         { type: 'vocalize', id: 'x', title: 'Outro', pattern: 'nope', lowMidi: 'grave' },
         { type: 'text', id: 't', title: '', instruction: 42 },
         { type: 'misterio' },
@@ -107,7 +209,61 @@ describe('encode/decode', () => {
     expect(v.pattern).toEqual([0]);
     expect(v.rangeMode).toBe('base');
     expect(v.countInBeats).toBe(0);
+    expect(v.noteBeats).toEqual([2]);
+    expect(v.voltaGapBeats).toBe(3);
+    expect(v.voltaGapChord).toBe(true);
+    expect(v.voltaGapChordHits).toBe(2);
     expect(salvaged.blocks[1].id).not.toBe(salvaged.blocks[0].id); // ids únicos
+
+    const mismatched = salvageLesson({
+      blocks: [{
+        type: 'vocalize', id: 'm', title: 'M', pattern: [0, 2, 4], noteBeats: [2],
+        lowMidi: 48, highMidi: 60, bpm: 72, beatsPerNote: 1, stepSemitones: 1, direction: 'asc',
+      }],
+    });
+    const salvagedVocalize = mismatched.blocks[0];
+    if (salvagedVocalize.type !== 'vocalize') throw new Error('esperava vocalize');
+    expect(salvagedVocalize.noteBeats).toEqual([2, 1, 1]);
+  });
+
+  it('aceita offsets ampliados (-24..+24) e rejeita além do limite', () => {
+    const clone = () => JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const wide = clone();
+    const wideBlock = wide.blocks[1];
+    if (wideBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    wideBlock.pattern = [0, 24];
+    expect(() => validateLesson(wide)).not.toThrow();
+    const tooWide = clone();
+    const tooWideBlock = tooWide.blocks[1];
+    if (tooWideBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    tooWideBlock.pattern = [0, 25];
+    expect(() => validateLesson(tooWide)).toThrow(/padrão/);
+  });
+
+  it('normaliza um ataque (default) e ignora hits quando não há acorde', () => {
+    const clone = () => JSON.parse(JSON.stringify(lesson)) as Lesson;
+    const one = clone();
+    const oneBlock = one.blocks[1];
+    if (oneBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    oneBlock.voltaGapBeats = 2;
+    oneBlock.voltaGapChord = true;
+    oneBlock.voltaGapChordHits = 1;
+    const oneDecoded = validateLesson(one);
+    const oneVocalize = oneDecoded.blocks[1];
+    if (oneVocalize.type !== 'vocalize') throw new Error('esperava vocalize');
+    expect(oneVocalize.voltaGapChordHits).toBeUndefined();
+
+    const noChord = clone();
+    const noChordBlock = noChord.blocks[1];
+    if (noChordBlock.type !== 'vocalize') throw new Error('esperava vocalize');
+    noChordBlock.voltaGapBeats = 2;
+    noChordBlock.voltaGapChord = false;
+    noChordBlock.voltaGapChordHits = 2;
+    const noChordDecoded = validateLesson(noChord);
+    const noChordVocalize = noChordDecoded.blocks[1];
+    if (noChordVocalize.type !== 'vocalize') throw new Error('esperava vocalize');
+    expect(noChordVocalize.voltaGapChord).toBeUndefined();
+    expect(noChordVocalize.voltaGapChordHits).toBeUndefined();
   });
 
   it('validateLesson rejeita BPM e extensão inválidos', () => {
@@ -130,6 +286,12 @@ describe('encode/decode', () => {
 });
 
 describe('helpers', () => {
+  it('patternLabel nomeia sétima abaixo, nona e décima segunda', () => {
+    expect(patternLabel([-1, 0, 14, 19])).toBe('7↓ · 1 · 9 · 12');
+    expect(patternLabel([0, 2, 4])).toBe('1 · 2 · 3');
+    expect(patternLabel([-2])).toBe('-2st');
+  });
+
   it('formatNoteBR: 60=Dó3, 48=Dó2, 69=La3 (notação brasileira)', () => {
     expect(formatNoteBR(60)).toBe('Dó3');
     expect(formatNoteBR(48)).toBe('Dó2');
