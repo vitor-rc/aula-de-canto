@@ -47,14 +47,19 @@
 - A linha de apoio abaixo dos chips guarda só o que não está em outro lugar:
   duração aproximada e, quando a lição usa bases diferentes da extensão cantada,
   a faixa de bases. Contagem de notas e de voltas já está no padrão e na faixa.
-- O **piano** mostra a faixa C..C da extensão do exercício **mais duas oitavas
-  extras de cada lado**, com uma janela deslizante de ~8 a 17 teclas, conforme a
-  largura. Durante a execução, ele rola suavemente apenas quando a nota atual
+- O **piano** mostra uma faixa contínua que cobre a extensão do exercício
+  **mais duas oitavas extras de cada lado**, com uma janela deslizante de ~8 a 17
+  teclas, conforme a largura. As oitavas extras são limitadas ao teclado MIDI,
+  nunca à extensão da lição: notas extremas continuam existindo e recebendo
+  auto-follow. Durante a execução, ele rola suavemente apenas quando a nota atual
   chega perto da borda; fora da execução, o aluno pode rolar com dois dedos
   (touchpad) ou arrastar com o dedo. Todas as teclas visíveis são botões de
   preview quando a lição não está tocando — inclusive as bege, fora da
   extensão — e tocam uma nota pontual. O convite “deslize” só aparece quando a
   faixa realmente transborda.
+- O foco por teclado no piano desenha o anel **dentro** da tecla (o scroller
+  recorta o contorno externo) e o tab stop acompanha a nota onde a lição parou.
+  Durante a execução, o piano decorativo fica fora da ordem de tabulação.
 - No fim do áudio, o exercício é **marcado como feito automaticamente** (o aluno
   ainda pode desmarcar em “Feito”). Isso mantém a visão geral coerente com o que
   acabou de ser cantado e simplifica o próximo passo.
@@ -88,6 +93,13 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
   a nota atual e a faixa de voltas formam uma linha de transporte abaixo, antes
   do rodapé fixo. A partitura ganha espaço e as teclas do piano ficam com pan
   horizontal.
+- **Paisagem curta (altura ≤ 560 px):** pauta e piano dividem uma faixa de
+  136 px a 38vh; o piano vira coluna flex e o teclado nunca cobre o transporte.
+  O rodapé fica em uma linha e, abaixo de 700 px de largura, o hint do piano é
+  omitido para preservar a altura das teclas.
+- **≤ 360 px e altura ≤ 620 px:** o piano sobe para antes da nota/progresso,
+  para o teclado inteiro caber acima do rodapé fixo na primeira dobra; o rodapé
+  fica opaco.
 - O `main` da prática reserva espaço para o rodapé fixo; o editor reserva espaço
   para a barra fixa de link. Nenhum controle fica atrás das barras.
 
@@ -97,7 +109,9 @@ Tudo é desligado por `prefers-reduced-motion: reduce`, inclusive delays.
   ~34–44 px de largura e as pretas são mais estreitas (representação de um
   teclado real; a navegação por setas do grupo cobre o teclado).
 - O teclado do piano usa **tabindex móvel**: um único ponto de tabulação; setas
-  navegam entre as teclas, Home/End vão aos extremos.
+  navegam entre as teclas, Home/End vão aos extremos. O anel de foco é desenhado
+  por dentro da tecla para não ser recortado pelo scroller; na execução o piano
+  decorativo sai da ordem de tabulação.
 - A partitura tem `role="img"` com título/descrição; as voltas vizinhas são
   `aria-hidden` e a atual é a imagem principal. O piano não interativo expõe um
   resumo (“nota atual / próxima”) como `role="img"`. O progresso é um
