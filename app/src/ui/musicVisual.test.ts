@@ -59,7 +59,11 @@ describe('musicVisual — teclado e volta', () => {
     expect(degreeForOffset(0)).toBe('1');
     expect(degreeForOffset(4)).toBe('3');
     expect(degreeForOffset(12)).toBe('8');
-    expect(degreeForOffset(-2)).toBe('-2');
+    expect(degreeForOffset(14)).toBe('9');
+    expect(degreeForOffset(19)).toBe('12');
+    expect(degreeForOffset(-1)).toBe('7↓');
+    expect(degreeForOffset(-12)).toBe('1↓');
+    expect(degreeForOffset(-2)).toBe('-2st');
 
     const notes = [48, 50, 49, 51, 50, 52];
     const pattern = [0, 2];

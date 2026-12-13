@@ -1,5 +1,5 @@
 // Geometria musical pura para a pauta/teclado. Sem React, sem WebAudio.
-import { MAJOR_OFFSETS, formatNoteBR } from '../domain/lesson';
+import { degreeLabel, formatNoteBR } from '../domain/lesson';
 
 export const STAFF_SPACE = 10;
 export const STAFF_BOTTOM = 130;
@@ -97,9 +97,7 @@ export function keyboardWindow(anchorMidi: number): {
 }
 
 export function degreeForOffset(offset: number): string {
-  const index = MAJOR_OFFSETS.indexOf(offset);
-  if (index >= 0) return String(index + 1);
-  return `${offset > 0 ? '+' : ''}${offset}`;
+  return degreeLabel(offset);
 }
 
 export interface VoltaInfo {

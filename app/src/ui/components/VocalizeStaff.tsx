@@ -8,7 +8,8 @@ interface VocalizeStaffProps {
   baseMidi: number;
   activePatternIndex?: number | null;
   nextPatternIndex?: number | null;
-  beatsPerNote: number;
+  /** Duração de cada nota do padrão, em tempos. */
+  noteBeats: number[];
   idleFirst?: boolean;
   dimmed?: boolean;
   /** Clave fixa do exercício (calculada sobre todas as notas, não só esta volta). */
@@ -17,12 +18,14 @@ interface VocalizeStaffProps {
   description: string;
 }
 
-type NoteShape = 'eighth' | 'quarter' | 'half';
+type NoteShape = 'eighth' | 'quarter' | 'half' | 'dotted-half' | 'whole';
 
 function shapeForBeats(beats: number): NoteShape {
   if (beats <= 0.75) return 'eighth';
   if (beats <= 1.5) return 'quarter';
-  return 'half';
+  if (beats < 2.5) return 'half';
+  if (beats <= 3.5) return 'dotted-half';
+  return 'whole';
 }
 
 // Treble clef path: Wikimedia Commons, File:Treble_clef.svg, author Tlusťa,
@@ -70,9 +73,11 @@ function NoteGlyph({
   clef: Clef;
 }) {
   const stemUp = note.y >= (STAFF_TOP + STAFF_BOTTOM) / 2;
-  const stemX = x + (stemUp ? 5.2 : -5.2);
-  const stemY = note.y + (stemUp ? -31 : 31);
-  const isHalf = shape === 'half';
+  const stemX = x + (stemUp ? 5.5 : -5.5);
+  const stemY = note.y + (stemUp ? -32 : 32);
+  const isHalf = shape === 'half' || shape === 'dotted-half' || shape === 'whole';
+  const hasStem = shape !== 'whole';
+  const isDotted = shape === 'dotted-half';
   return (
     <g className={className}>
       {note.y < STAFF_TOP - 1 || note.y > STAFF_BOTTOM + 1
@@ -81,16 +86,17 @@ function NoteGlyph({
           ))
         : null}
       {accidental && (
-        <text x={x - 12} y={note.y + 4} textAnchor="middle" className="staff-accidental">
+        <text x={x - 16.5} y={note.y + 4} textAnchor="middle" className="staff-accidental">
           {accidental}
         </text>
       )}
       <ellipse
-        cx={x} cy={note.y} rx={5.6} ry={4}
+        cx={x} cy={note.y} rx={6.1} ry={4.35}
         transform={`rotate(-18 ${x} ${note.y})`}
         className={isHalf ? 'staff-notehead outline' : 'staff-notehead'}
       />
-      <line x1={stemX} x2={stemX} y1={note.y} y2={stemY} className="staff-stem" />
+      {isDotted && <circle cx={x + 9} cy={note.y} r={1.8} className="staff-dot" />}
+      {hasStem && <line x1={stemX} x2={stemX} y1={note.y} y2={stemY} className="staff-stem" />}
       {shape === 'eighth' && (
         <path
           d={stemUp ? `M ${stemX} ${stemY} q 10 5 9 16` : `M ${stemX} ${stemY} q 10 -5 9 -16`}
@@ -103,9 +109,8 @@ function NoteGlyph({
 
 export function VocalizeStaff({
   pattern, baseMidi, activePatternIndex = null, nextPatternIndex = null,
-  beatsPerNote, idleFirst = false, dimmed = false, clef, title, description,
+  noteBeats, idleFirst = false, dimmed = false, clef, title, description,
 }: VocalizeStaffProps) {
-  const shape = shapeForBeats(beatsPerNote);
   const fixedClef = clef ?? clefForNotes(pattern.map((offset) => baseMidi + offset));
   const count = pattern.length;
   const left = 88;
@@ -143,17 +148,17 @@ export function VocalizeStaff({
         return (
           <g key={index}>
             <NoteGlyph
-              x={x} midi={midi} note={note} shape={shape} className={classes}
+              x={x} midi={midi} note={note} shape={shapeForBeats(noteBeats[index] ?? 1)} className={classes}
               accidental={note.accidental} clef={fixedClef}
             />
             {index === activePatternIndex && (
-              <circle cx={x} cy={note.y} r={11} className="staff-note-halo" />
+              <circle cx={x} cy={note.y} r={12.5} className="staff-note-halo" />
             )}
             {index === nextPatternIndex && (
-              <circle cx={x} cy={note.y} r={11} className="staff-next-ring" />
+              <circle cx={x} cy={note.y} r={12} className="staff-next-ring" />
             )}
             {idleFirst && index === 0 && activePatternIndex === null && (
-              <circle cx={x} cy={note.y} r={10} className="staff-idle-ring" />
+              <circle cx={x} cy={note.y} r={11} className="staff-idle-ring" />
             )}
             <text
               x={x} y={STAFF_HEIGHT - 14} textAnchor="middle"

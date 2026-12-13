@@ -27,30 +27,30 @@ function parseRoute(hash: string): Route {
 function HeroIllustration() {
   return (
     <div className="hero-art" aria-hidden="true">
-      <svg viewBox="0 0 360 250" role="presentation">
-        <rect x="12" y="12" width="336" height="226" rx="22" className="hero-art-frame" />
+      <svg viewBox="0 0 360 170" role="presentation">
+        <rect x="10" y="8" width="340" height="154" rx="20" className="hero-art-frame" />
         <g className="hero-art-staff">
           {[0, 1, 2, 3, 4].map((line) => (
-            <line key={line} x1="54" x2="310" y1={82 + line * 16} y2={82 + line * 16} />
+            <line key={line} x1="54" x2="306" y1={48 + line * 12} y2={48 + line * 12} />
           ))}
         </g>
         <g className="hero-art-note">
-          <ellipse cx="102" cy="114" rx="9" ry="6" transform="rotate(-16 102 114)" />
-          <line x1="110" x2="110" y1="114" y2="76" />
-          <ellipse cx="164" cy="98" rx="9" ry="6" transform="rotate(-16 164 98)" />
-          <line x1="172" x2="172" y1="98" y2="60" />
-          <ellipse cx="226" cy="130" rx="9" ry="6" transform="rotate(-16 226 130)" />
-          <line x1="234" x2="234" y1="130" y2="92" />
+          <ellipse cx="106" cy="82" rx="8" ry="5.4" transform="rotate(-16 106 82)" />
+          <line x1="114" x2="114" y1="82" y2="46" />
+          <ellipse cx="170" cy="62" rx="8" ry="5.4" transform="rotate(-16 170 62)" />
+          <line x1="178" x2="178" y1="62" y2="26" />
+          <ellipse cx="234" cy="88" rx="8" ry="5.4" transform="rotate(-16 234 88)" />
+          <line x1="242" x2="242" y1="88" y2="52" />
         </g>
         <g className="hero-art-piano">
-          <rect x="62" y="176" width="236" height="34" rx="7" />
+          <rect x="62" y="116" width="236" height="32" rx="7" />
           {[0, 1, 2, 3, 4, 5, 6].map((key) => (
-            <line key={key} x1={80 + key * 30} x2={80 + key * 30} y1="176" y2="210" />
+            <line key={key} x1={80 + key * 30} x2={80 + key * 30} y1="116" y2="148" />
           ))}
-          <rect x="91" y="176" width="17" height="21" rx="3" />
-          <rect x="143" y="176" width="17" height="21" rx="3" />
-          <rect x="203" y="176" width="17" height="21" rx="3" />
-          <rect x="249" y="176" width="17" height="21" rx="3" />
+          <rect x="91" y="116" width="17" height="20" rx="3" />
+          <rect x="143" y="116" width="17" height="20" rx="3" />
+          <rect x="203" y="116" width="17" height="20" rx="3" />
+          <rect x="249" y="116" width="17" height="20" rx="3" />
         </g>
       </svg>
     </div>
@@ -94,11 +94,12 @@ function Home() {
             <input
               value={paste} onChange={(e) => { setPaste(e.target.value); setPasteError(null); }}
               placeholder="Cole o link da lição" inputMode="url"
+              aria-label="Link da lição"
               onKeyDown={(e) => { if (e.key === 'Enter') openPasted(); }}
             />
             <button type="button" className="btn" onClick={openPasted}>Abrir lição</button>
           </div>
-          {pasteError && <p className="caution"><InfoIcon size={17} /><span>{pasteError}</span></p>}
+          {pasteError && <p className="caution" role="alert"><InfoIcon size={17} /><span>{pasteError}</span></p>}
           <button
             type="button" className="btn ghost demo-btn"
             onClick={() => { window.location.hash = `/a/${demoPayload}`; }}
@@ -146,6 +147,10 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route.name]);
+
   const isPlayer = route.name === 'player';
 
   return (
@@ -154,12 +159,14 @@ export default function App() {
         <nav className="topbar">
           <a className="brand" href="#/"><MusicMarkIcon size={22} /><span>Canto</span></a>
           <div className="topbar-actions">
-            <a href="#/criar">Sou professor</a>
+            <a href={route.name === 'editor' ? '#/' : '#/criar'}>
+              {route.name === 'editor' ? 'Início' : 'Sou professor'}
+            </a>
           </div>
         </nav>
       )}
       {isPlayer ? <Player key={route.payload} payload={route.payload} /> : route.name === 'editor' ? <Editor /> : <Home />}
-      {!isPlayer && (
+      {route.name === 'home' && (
         <footer className="app-footer muted">Material preparado pelo professor · suas marcas de “já fiz” ficam só neste aparelho</footer>
       )}
     </div>
