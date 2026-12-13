@@ -25,11 +25,12 @@ interface VocalizeStaffProps {
   onPreview?: (midi: number) => void;
 }
 
-type NoteShape = 'eighth' | 'quarter' | 'half' | 'dotted-half' | 'whole';
+type NoteShape = 'eighth' | 'quarter' | 'dotted-quarter' | 'half' | 'dotted-half' | 'whole';
 
 function shapeForBeats(beats: number): NoteShape {
   if (beats <= 0.75) return 'eighth';
-  if (beats <= 1.5) return 'quarter';
+  if (beats < 1.5) return 'quarter';
+  if (beats <= 1.5) return 'dotted-quarter';
   if (beats < 2.5) return 'half';
   if (beats <= 3.5) return 'dotted-half';
   return 'whole';
@@ -84,7 +85,7 @@ function NoteGlyph({
   const stemY = note.y + (stemUp ? -34 : 34);
   const isHalf = shape === 'half' || shape === 'dotted-half' || shape === 'whole';
   const hasStem = shape !== 'whole';
-  const isDotted = shape === 'dotted-half';
+  const isDotted = shape === 'dotted-quarter' || shape === 'dotted-half';
   return (
     <g className={className}>
       {note.y < STAFF_TOP - 1 || note.y > STAFF_BOTTOM + 1

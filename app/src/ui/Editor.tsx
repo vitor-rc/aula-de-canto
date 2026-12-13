@@ -21,7 +21,7 @@ const DRAFT_KEY = 'canto:draft:v1';
 // 24–96 = faixa completa aceita pelo schema v1 (Dó0…Dó6 na notação adotada).
 const NOTE_OPTIONS = Array.from({ length: 73 }, (_, i) => 24 + i);
 const COUNT_IN_OPTIONS = [0, 2, DEFAULT_COUNT_IN_BEATS] as const;
-const NOTE_BEAT_OPTIONS = [MIN_NOTE_BEATS, 1, 2, 3, MAX_NOTE_BEATS] as const;
+const NOTE_BEAT_OPTIONS = [MIN_NOTE_BEATS, 1, 1.5, 2, 3, MAX_NOTE_BEATS] as const;
 const GAP_BEAT_OPTIONS = [0, 1, 2, 3, 4] as const;
 
 function formatBeats(beats: number): string {
@@ -640,6 +640,7 @@ export function VocalizeEditor({
           <select value={block.beatsPerNote} onChange={(e) => applyDefaultBeats(Number(e.target.value))}>
             <option value={0.5}>½ tempo (rápido)</option>
             <option value={1}>1 tempo</option>
+            <option value={1.5}>1,5 tempos (nota pontuada)</option>
             <option value={2}>2 tempos (nota longa)</option>
             <option value={3}>3 tempos (nota pontuada)</option>
             <option value={4}>4 tempos (nota bem longa)</option>

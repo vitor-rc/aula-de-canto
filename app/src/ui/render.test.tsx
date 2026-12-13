@@ -162,6 +162,13 @@ describe('renderização do player', () => {
     expect(markup).toContain('staff-notehead outline');
   });
 
+  it('desenha 1,5 tempo como nota pontuada', () => {
+    const block = { ...demoVocalize(), noteBeats: [1.5, 1, 1, 1, 1] };
+    const markup = practiceMarkup(block, 'idle');
+    expect((markup.match(/class="staff-dot"/g) ?? []).length).toBeGreaterThan(0);
+    expect(markup).not.toContain('staff-notehead outline');
+  });
+
   it('permite ouvir as notas da partitura quando a lição está parada', () => {
     const markup = practiceMarkup(demoVocalize(), 'idle');
     expect((markup.match(/class="staff-note-hit"/g) ?? []).length).toBe(5);
@@ -318,6 +325,7 @@ describe('renderização do editor', () => {
     expect(text).toContain('Duração padrão (sem ajuste por nota)');
     expect(text).toContain('Trocar o padrão reinicia as durações por nota');
     expect(text).toContain('Duração nota a nota');
+    expect(text).toContain('1,5 tempos');
     expect(text).toContain('Segure uma nota específica');
     expect(text).toContain('Abaixo da base');
     expect(text).toContain('7↓');
