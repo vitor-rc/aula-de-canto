@@ -8,6 +8,8 @@ interface VocalizeStaffStripProps {
   notes: number[];
   noteBeats: number[];
   clef: Clef;
+  /** BPM do exercício; define a duração visual da nota ativa. */
+  bpm: number;
   /** 1-based; a volta que deve ficar centralizada. */
   displayVolta: number;
   activePatternIndex: number | null;
@@ -25,7 +27,7 @@ interface VocalizeStaffStripProps {
 const MAX_RENDERED_VOLTAS = 40;
 
 export function VocalizeStaffStrip({
-  pattern, notes, noteBeats, clef, displayVolta, activePatternIndex, nextPatternIndex, idleFirst, title, followToken,
+  pattern, notes, noteBeats, clef, bpm, displayVolta, activePatternIndex, nextPatternIndex, idleFirst, title, followToken,
   interactive = false, onPreview,
 }: VocalizeStaffStripProps) {
   const patternLength = Math.max(1, pattern.length);
@@ -81,6 +83,7 @@ export function VocalizeStaffStrip({
                 pattern={pattern}
                 baseMidi={bases[volta - 1]}
                 clef={clef}
+                bpm={bpm}
                 activePatternIndex={isCurrent ? activePatternIndex : null}
                 nextPatternIndex={isCurrent ? nextPatternIndex : null}
                 noteBeats={noteBeats}

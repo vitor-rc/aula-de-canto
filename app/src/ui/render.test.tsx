@@ -169,6 +169,24 @@ describe('renderização do player', () => {
     expect(markup).not.toContain('staff-notehead outline');
   });
 
+  it('anima a nota ativa com progresso e transferência para a próxima', () => {
+    const markup = practiceMarkup(demoVocalize(), 'playing', { curIndex: 1 });
+    expect(markup).toContain('staff-note-halo');
+    expect(markup).toContain('staff-note-progress');
+    expect(markup).toContain('staff-transfer-dot');
+    expect(markup).toContain('--note-ms');
+    expect(markup).toContain('750ms');
+    expect(markup).not.toContain('staff-next-ring');
+    expect(markup).not.toContain('staff-note is-next');
+  });
+
+  it('não anima nem pontilha a próxima nota no estado inicial', () => {
+    const markup = practiceMarkup(demoVocalize(), 'idle');
+    expect(markup).not.toContain('staff-note-halo');
+    expect(markup).not.toContain('staff-note-progress');
+    expect(markup).not.toContain('staff-note is-next');
+  });
+
   it('permite ouvir as notas da partitura quando a lição está parada', () => {
     const markup = practiceMarkup(demoVocalize(), 'idle');
     expect((markup.match(/class="staff-note-hit"/g) ?? []).length).toBe(5);
@@ -309,9 +327,9 @@ describe('renderização do editor', () => {
       confirm: () => true,
     });
     const text = visibleText(renderToStaticMarkup(<Editor />));
-    expect(text).toContain('O que os limites da extensão representam?');
-    expect(text).toContain('Só notas cantadas');
-    expect(text).toContain('Bases das voltas');
+    expect(text).toContain('A extensão é a região que o aluno canta');
+    expect(text).toContain('A nota mais grave e a mais aguda cantadas');
+    expect(text).toContain('A primeira e a última base do exercício');
     expect(text).toContain('+ Texto livre');
     expect(text).toContain('Este endereço é local ou pertence à sua rede');
     expect(text).toContain('Endereço local — confira antes de copiar');
@@ -329,9 +347,9 @@ describe('renderização do editor', () => {
     expect(text).toContain('Segure uma nota específica');
     expect(text).toContain('Abaixo da base');
     expect(text).toContain('7↓');
-    expect(text).toContain('7↓ é o 7º grau abaixo da base');
-    expect(text).toContain('2↓ é a segunda da oitava abaixo');
-    expect(text).toContain('9 é a nona e 12 é a décima segunda');
+    expect(text).toContain('7↓ é um semitom abaixo da base');
+    expect(text).toContain('2↓ é a segunda uma oitava abaixo');
+    expect(text).toContain('9 é a nona; 12 é a oitava e a quinta acima');
     expect(text).toContain('Outra nota (fora dos graus)');
     expect(text).toContain('+18 = uma oitava e meia cromática');
     expect(text).toContain('Respiração entre voltas');

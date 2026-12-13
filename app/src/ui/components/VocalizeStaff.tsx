@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { formatNoteBR } from '../../domain/lesson';
 import {
   clefForNotes, degreeForOffset, ledgerLines, staffPoint, STAFF_BOTTOM, STAFF_HEIGHT,
@@ -14,6 +14,8 @@ interface VocalizeStaffProps {
   noteBeats: number[];
   idleFirst?: boolean;
   dimmed?: boolean;
+  /** BPM do exercício; define a duração visual da nota ativa. */
+  bpm: number;
   /** Volta vizinha à direita: oculta a clave e encosta as notas na borda. */
   compactLeading?: boolean;
   /** Clave fixa do exercício (calculada sobre todas as notas, não só esta volta). */
@@ -118,15 +120,56 @@ function NoteGlyph({
 export function VocalizeStaff({
   pattern, baseMidi, activePatternIndex = null, nextPatternIndex = null,
   noteBeats, idleFirst = false, dimmed = false, clef, title, description, compactLeading = false,
-  interactive = false, onPreview,
+  interactive = false, onPreview, bpm,
 }: VocalizeStaffProps) {
   const titleId = useId();
   const descId = useId();
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const [previewToken, setPreviewToken] = useState(0);
+  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fixedClef = clef ?? clefForNotes(pattern.map((offset) => baseMidi + offset));
   const count = pattern.length;
   const left = compactLeading ? 24 : 88;
   const right = STAFF_WIDTH - 24;
   const span = count > 1 ? (right - left) / (count - 1) : 0;
+
+  useEffect(() => () => {
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+  }, []);
+
+  const playPreview = (index: number, midi: number) => {
+    onPreview?.(midi);
+    setPreviewIndex(index);
+    setPreviewToken((token) => token + 1);
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = setTimeout(() => {
+      setPreviewIndex(null);
+      previewTimerRef.current = null;
+    }, 460);
+  };
+
+  const focusIndex = activePatternIndex ?? previewIndex;
+  const focusMs = activePatternIndex !== null
+    ? Math.max(180, Math.round((noteBeats[activePatternIndex] ?? 1) * 60000 / Math.max(30, bpm)))
+    : previewIndex !== null ? 450 : 0;
+
+  let transfer: { d: string; x: number; y: number; dx: number; dy: number } | null = null;
+  if (
+    activePatternIndex !== null
+    && nextPatternIndex !== null
+    && nextPatternIndex === activePatternIndex + 1
+    && pattern[activePatternIndex] !== undefined
+    && pattern[nextPatternIndex] !== undefined
+  ) {
+    const from = staffPoint(baseMidi + pattern[activePatternIndex], fixedClef);
+    const to = staffPoint(baseMidi + pattern[nextPatternIndex], fixedClef);
+    const x1 = left + activePatternIndex * span;
+    const x2 = left + nextPatternIndex * span;
+    transfer = {
+      d: `M ${x1} ${from.y} Q ${(x1 + x2) / 2} ${Math.min(from.y, to.y) - 12} ${x2} ${to.y}`,
+      x: x1, y: from.y, dx: x2 - x1, dy: to.y - from.y,
+    };
+  }
 
   return (
     <svg
@@ -136,6 +179,7 @@ export function VocalizeStaff({
       aria-labelledby={interactive ? titleId : `${titleId} ${descId}`}
       aria-describedby={interactive ? descId : undefined}
       data-clef={fixedClef}
+      style={{ '--note-ms': `${focusMs}ms` } as CSSProperties}
     >
       <title id={titleId}>{title}</title>
       <desc id={descId}>{description}</desc>
@@ -146,6 +190,18 @@ export function VocalizeStaff({
       })}
       {!compactLeading && <Clef clef={fixedClef} />}
 
+      {transfer && (
+        <g
+          className="staff-transfer" aria-hidden="true" key={`${activePatternIndex}-${nextPatternIndex}`}
+          style={{ '--dx': `${transfer.dx}px`, '--dy': `${transfer.dy}px` } as CSSProperties}
+        >
+          <path d={transfer.d} className="staff-transfer-path" />
+          <g className="staff-transfer-dot">
+            <circle cx={transfer.x} cy={transfer.y} r={2.4} />
+          </g>
+        </g>
+      )}
+
       {pattern.map((offset, index) => {
         const midi = baseMidi + offset;
         const note = staffPoint(midi, fixedClef);
@@ -154,29 +210,32 @@ export function VocalizeStaff({
         const hitHeight = 76;
         const classes = [
           'staff-note',
-          index === activePatternIndex ? 'is-active' : '',
-          index === nextPatternIndex ? 'is-next' : '',
+          index === focusIndex ? 'is-active' : '',
           activePatternIndex !== null && index < activePatternIndex ? 'is-past' : '',
-          idleFirst && index === 0 && activePatternIndex === null ? 'is-idle-first' : '',
+          idleFirst && index === 0 && activePatternIndex === null && previewIndex === null ? 'is-idle-first' : '',
         ].filter(Boolean).join(' ');
         return (
-          <g key={index}>
+          <g key={index} className={classes}>
             <NoteGlyph
-              x={x} midi={midi} note={note} shape={shapeForBeats(noteBeats[index] ?? 1)} className={classes}
+              x={x} midi={midi} note={note} shape={shapeForBeats(noteBeats[index] ?? 1)} className=""
               accidental={note.accidental} clef={fixedClef}
             />
-            {index === activePatternIndex && (
-              <circle cx={x} cy={note.y} r={12.5} className="staff-note-halo" />
+            {index === focusIndex && (
+              <g key={`focus-${focusIndex}-${previewToken}`}>
+                <circle cx={x} cy={note.y} r={12.5} className="staff-note-halo" />
+                <circle
+                  cx={x} cy={note.y} r={14} pathLength={100}
+                  transform={`rotate(-90 ${x} ${note.y})`}
+                  className="staff-note-progress"
+                />
+              </g>
             )}
-            {index === nextPatternIndex && (
-              <circle cx={x} cy={note.y} r={12} className="staff-next-ring" />
-            )}
-            {idleFirst && index === 0 && activePatternIndex === null && (
+            {idleFirst && index === 0 && activePatternIndex === null && previewIndex === null && (
               <circle cx={x} cy={note.y} r={11} className="staff-idle-ring" />
             )}
             <text
               x={x} y={STAFF_HEIGHT - 14} textAnchor="middle"
-              className={`staff-degree ${index === activePatternIndex ? 'is-active' : ''}`}
+              className={`staff-degree ${index === focusIndex ? 'is-active' : ''}`}
             >
               {degreeForOffset(offset)}
             </text>
@@ -192,11 +251,11 @@ export function VocalizeStaff({
                   role="button"
                   tabIndex={0}
                   aria-label={`Ouvir ${formatNoteBR(midi)}, grau ${degreeForOffset(offset)}`}
-                  onClick={() => onPreview?.(midi)}
+                  onClick={() => playPreview(index, midi)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      onPreview?.(midi);
+                      playPreview(index, midi);
                     }
                   }}
                 >

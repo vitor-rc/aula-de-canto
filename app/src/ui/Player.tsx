@@ -397,6 +397,24 @@ export function VocalizePractice({
 }) {
   const pattern = block.pattern;
   const clef = clefForNotes(notes);
+  const [previewMidi, setPreviewMidi] = useState<number | null>(null);
+  const previewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = null;
+  }, []);
+
+  const handlePreview = (midi: number) => {
+    onPreview(midi);
+    setPreviewMidi(midi);
+    if (previewTimerRef.current) clearTimeout(previewTimerRef.current);
+    previewTimerRef.current = setTimeout(() => {
+      setPreviewMidi(null);
+      previewTimerRef.current = null;
+    }, 460);
+  };
+
   const activeIndex = phase === 'playing' && curIndex >= 0 && !inGap
     ? Math.min(curIndex, notes.length - 1)
     : null;
@@ -428,6 +446,13 @@ export function VocalizePractice({
     : inGap ? nextMidi ?? notes[curIndex] ?? notes[0]
       : phase === 'ended' ? notes[notes.length - 1]
         : phase === 'interrupted' && curIndex >= 0 ? notes[curIndex] : notes[0];
+  const previewVoltaStart = (displayVolta - 1) * patternLength;
+  const previewIndexInVolta = previewMidi !== null
+    ? notes.slice(previewVoltaStart, previewVoltaStart + patternLength).indexOf(previewMidi)
+    : -1;
+  const previewDegree = previewIndexInVolta >= 0 ? degreeForOffset(pattern[previewIndexInVolta]) : null;
+  const cardMidi = previewMidi ?? currentMidi;
+  const cardDegree = previewMidi !== null ? previewDegree : currentDegree;
   const keyboardInteractive = phase === 'idle' || phase === 'ended' || phase === 'interrupted';
   const noteBeats = getNoteBeats(block);
   const duration = planDurationSeconds(
@@ -506,6 +531,7 @@ export function VocalizePractice({
                 notes={notes}
                 noteBeats={noteBeats}
                 clef={clef}
+                bpm={block.bpm}
                 displayVolta={displayVolta}
                 activePatternIndex={phase === 'playing' && !inGap && activeIndex !== null ? info.patternIndex : null}
                 nextPatternIndex={inGap ? 0 : staffNext}
@@ -513,7 +539,7 @@ export function VocalizePractice({
                 title={`Partitura de ${block.title}`}
                 followToken={phase}
                 interactive={keyboardInteractive}
-                onPreview={onPreview}
+                onPreview={handlePreview}
               />}
               {phase === 'count-in' && (
                 <div className="count-in-overlay" aria-hidden="true">
@@ -562,10 +588,10 @@ export function VocalizePractice({
                 ) : (
                   <div className="now-card">
                     <div className="now-main">
-                      <span className="now-name" key={activeIndex ?? currentMidi ?? 'idle'}>
-                        {currentMidi !== null ? formatNoteBR(currentMidi) : '—'}
+                      <span className="now-name" key={cardMidi ?? 'idle'}>
+                        {cardMidi !== null ? formatNoteBR(cardMidi) : '—'}
                       </span>
-                      {currentDegree && <span className="degree-badge">grau {currentDegree}</span>}
+                      {cardDegree && <span className="degree-badge">grau {cardDegree}</span>}
                     </div>
                   </div>
                 )}
@@ -580,14 +606,14 @@ export function VocalizePractice({
             <div className="practice-right">
               <PianoKeyboard
                 anchorMidi={keyboardAnchor}
-                activeMidi={phase === 'playing' && activeIndex !== null ? notes[activeIndex] : null}
-                nextMidi={phase === 'playing' ? nextMidi : phase === 'idle' ? notes[0] : null}
+                activeMidi={phase === 'playing' && activeIndex !== null ? notes[activeIndex] : previewMidi}
+                nextMidi={phase === 'playing' ? nextMidi : phase === 'idle' && previewMidi === null ? notes[0] : null}
                 lowMidi={lowMidi}
                 highMidi={highMidi}
                 interactive={keyboardInteractive}
                 hint={keyboardHint}
                 followToken={phase}
-                onPreview={onPreview}
+                onPreview={handlePreview}
               />
             </div>
           </div>

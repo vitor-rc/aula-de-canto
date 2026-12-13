@@ -87,7 +87,7 @@ export function PianoKeyboard({
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    const targetMidi = anchorMidi ?? activeMidi;
+    const targetMidi = activeMidi ?? anchorMidi;
     if (targetMidi === null || targetMidi === undefined) return;
     const key = scroller.querySelector<HTMLElement>(`[data-midi="${targetMidi}"]`);
     if (!key) return;
